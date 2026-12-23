@@ -1,0 +1,85 @@
+@import './social.css';
+
+.mail-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--ice);
+  font-size: 26px;
+}
+.mail-top b {
+  display: block;
+  color: #000;
+  font-weight: bold;
+  font-size: 30px;
+  padding: 0 10px;
+  background: var(--ice);
+}
+.mail-author {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 26px;
+}
+.post-win .mail-top b {
+  background: var(--lime);
+}
+.mail-hand,
+.mail-votes {
+  display: grid;
+  gap: 12px;
+}
+.mail-hand button {
+  text-align: left;
+  min-height: 72px;
+  font-size: clamp(19px, 5.4vw, 25px);
+  padding: 12px 15px;
+  line-height: 1.1;
+  background: #0b2117;
+  border-left: 5px solid var(--lime);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+}
+.mail-hand button:active {
+  background: var(--lime);
+  color: #000;
+}
+.mail-votes {
+  grid-template-columns: repeat(3, 1fr);
+}
+.mail-votes .action {
+  min-height: 68px;
+  display: grid;
+  align-content: center;
+  font-size: 29px;
+  padding: 3px;
+}
+.mail-votes .action:disabled {
+  background: #153126;
+  color: #c1cdbe;
+}
+.mail-votes .action small {
+  color: inherit;
+  font-size: 14px;
+}
+@media (min-width: 570px) and (orientation: landscape) {
+  .mail-hand {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mail-votes {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+@media (max-height: 650px) {
+  .mail-hand,
+  .mail-votes {
+    gap: 8px;
+  }
+  .mail-hand button,
+  .mail-votes .action {
+    min-height: 55px;
+  }
+  .mail-hand button {
+    font-size: 18px;
+    padding: 8px 12px;
+  }
+}

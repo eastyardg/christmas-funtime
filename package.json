@@ -1,0 +1,27 @@
+{
+  "name": "christmas-funtime",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "tailscale": "node server.js --tailscale",
+    "test": "node --test --test-isolation=none test/*.test.js",
+    "test:browser": "node tools/browser.js",
+    "art": "node source/export.js"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "jsqr": "^1.4.0",
+    "playwright": "^1.62.1",
+    "prettier": "^3.9.6",
+    "sharp": "^0.34.5"
+  }
+}

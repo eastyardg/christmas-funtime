@@ -1,0 +1,174 @@
+import { randomUUID } from 'node:crypto'
+import { create as raid } from './games/raid.js'
+import { create as quiz } from './games/quiz.js'
+import { create as cards } from './games/cards.js'
+import { create as chorus } from './games/chorus.js'
+
+const games = { raid, quiz, cards, chorus }
+const order = Object.keys(games)
+const colors = [
+  '#ff6068',
+  '#86ff47',
+  '#ffca54',
+  '#76eeff',
+  '#ff97ed',
+  '#c2adff',
+  '#ff9952',
+  '#4affb8',
+  '#a1baff',
+  '#fff479',
+  '#ffd4c6',
+  '#bbee78',
+]
+const avatars = ['santa', 'elf', 'deer']
+
+export class Room {
+  players = []
+  sessions = new Map()
+  phase = 'lobby'
+  round = 0
+  game = null
+  engine = null
+  lastMove = new Map()
+  ready = new Set()
+  points = {}
+
+  join(raw, token) {
+    const existing = this.sessions.get(token)
+    if (existing) {
+      existing.online = true
+      return { player: existing, token }
+    }
+    if (typeof raw !== 'string') return { error: 'Join again with your name.' }
+    const name = raw
+      .normalize()
+      .replace(/[\p{C}]/gu, '')
+      .replace(/\s+/gu, ' ')
+      .trim()
+    if (!name || [...name].length > 16) return { error: 'Enter a name of 1–16 characters.' }
+    if (this.phase !== 'lobby') return { error: 'Game in progress. Join in the next lobby.' }
+    if (this.players.length >= colors.length) return { error: 'All 12 places are taken.' }
+    const i = colors.findIndex((_, i) => !this.players.some((p) => p.id === 'P' + (i + 1)))
+    const player = {
+      name,
+      id: 'P' + (i + 1),
+      online: true,
+      avatar: avatars[i % 3],
+      color: colors[i],
+      score: 0,
+    }
+    this.players.push(player)
+    token = randomUUID()
+    this.sessions.set(token, player)
+    return { player, token }
+  }
+
+  disconnect(player, now) {
+    player.online = false
+    this.ready.delete(player.id)
+    this.stop(player.id, now)
+  }
+
+  remove(player) {
+    if (this.phase !== 'lobby') return
+    this.players = this.players.filter((p) => p !== player)
+    for (const [k, p] of this.sessions) if (p === player) this.sessions.delete(k)
+  }
+
+  change(phase) {
+    this.phase = phase
+    this.round++
+    this.lastMove.clear()
+    this.ready.clear()
+  }
+
+  host(action, now, id) {
+    if (action === 'remove' && this.phase === 'lobby') {
+      this.remove(this.players.find((p) => p.id === id))
+    } else if (action === 'reset' && this.phase !== 'lobby') {
+      this.change('lobby')
+      this.game = this.engine = null
+      this.points = {}
+      for (const p of this.players) {
+        if (!p.online) this.remove(p)
+        else p.score = 0
+      }
+    } else if (this.phase === 'results' && action === 'finish' && this.game === 'cards') {
+      this.change('final')
+    } else if (action === 'next') {
+      if (this.phase === 'playing') {
+        this.engine.advance(now)
+        this.settle()
+      } else if (this.phase === 'brief') {
+        if (!this.players.some((p) => p.online)) return
+        this.change('countdown')
+        this.until = now + 3000
+      } else if (this.phase === 'results' && this.game === 'chorus') {
+        this.change('final')
+      } else if ((this.phase === 'lobby' || this.phase === 'results') && this.players.some((p) => p.online)) {
+        this.game = order[order.indexOf(this.game) + 1]
+        this.change('brief')
+      }
+    }
+  }
+
+  input(p, msg, now) {
+    if (!p.online || msg.round !== this.round) return
+    if (this.phase === 'results' && msg.action === 'ready') this.ready.add(p.id)
+    if (!this.engine || !this.participants.includes(p)) return
+    // A buffered tap from an earlier prompt cannot post to a new one.
+    if (msg.type === 'act' && msg.until !== undefined && msg.until !== this.engine.view(p.id, now).until)
+      return
+    if (msg.type === 'move') {
+      if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return
+      const length = Math.max(1, Math.hypot(msg.x, msg.y))
+      this.lastMove.set(p.id, now)
+      this.engine.input(p.id, { type: 'move', x: msg.x / length, y: msg.y / length }, now)
+    } else if (msg.type === 'act' && typeof msg.action === 'string') {
+      this.engine.input(p.id, msg, now)
+    }
+    this.settle()
+  }
+
+  stop(id, now) {
+    if (this.lastMove.delete(id)) this.engine?.input(id, { type: 'move', x: 0, y: 0 }, now)
+  }
+
+  tick(now, dt) {
+    if (this.phase === 'countdown' && now >= this.until) {
+      this.participants = this.players.filter((p) => p.online)
+      if (!this.participants.length) return this.change('brief')
+      this.engine = games[this.game](this.participants, now)
+      this.change('playing')
+    }
+    if (!this.engine) return
+    for (const [id, t] of this.lastMove) if (now - t >= 350) this.stop(id, now)
+    this.engine.tick(now, dt)
+    this.settle()
+  }
+
+  settle() {
+    if (!this.engine?.result) return
+    this.points = this.engine.result
+    for (const p of this.participants) p.score += this.points[p.id] || 0
+    this.engine = null
+    this.change('results')
+  }
+
+  view(p, now) {
+    const { phase, round, game, players, points } = this
+    const active = !this.engine || !p || this.participants.includes(p)
+    return {
+      phase,
+      round,
+      game,
+      players,
+      me: p,
+      ready: [...this.ready],
+      points,
+      until: phase === 'countdown' ? this.until : undefined,
+      watching: !active,
+      data: active ? this.engine?.view(p?.id || null, now) : undefined,
+    }
+  }
+}

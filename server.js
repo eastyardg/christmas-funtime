@@ -1,0 +1,189 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { networkInterfaces } from 'node:os'
+import { randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { WebSocketServer, WebSocket } from 'ws'
+import QRCode from 'qrcode'
+import { Room } from './room.js'
+
+const privateTest = process.argv.includes('--tailscale')
+if (privateTest && (process.env.BIND || process.env.PUBLIC_URL || process.env.HOST_KEY)) {
+  throw new Error('Unset BIND, PUBLIC_URL and HOST_KEY for local TV hosting over Tailscale.')
+}
+const room = new Room()
+const port = Number(process.env.PORT || 2412)
+const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1']
+const adapters = Object.entries(process.env.PUBLIC_URL ? {} : networkInterfaces()).flatMap(([name, addrs]) =>
+  addrs.filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, ip: a.address })),
+)
+function tailnetAddress() {
+  const status = JSON.parse(
+    execFileSync('tailscale', ['status', '--json', '--peers=false'], {
+      encoding: 'utf8',
+      timeout: 5000,
+    }),
+  )
+  const active = adapters.find((a) => status.TailscaleIPs?.includes(a.ip))
+  if (status.BackendState !== 'Running' || !active) {
+    throw new Error('Connect Tailscale on this laptop first. No game port was opened.')
+  }
+  return active
+}
+const address = privateTest
+  ? tailnetAddress()
+  : adapters.find((a) => /^wl/.test(a.name)) || adapters.find((a) => /^en|^eth/.test(a.name)) || adapters[0]
+const origin = process.env.PUBLIC_URL
+  ? new URL(process.env.PUBLIC_URL).origin
+  : 'http://' + (address?.ip || 'localhost') + ':' + port
+const joinURL = origin + '/play'
+const key = process.env.HOST_KEY || randomUUID()
+const qr = await QRCode.toString(joinURL, { type: 'svg', margin: 4, errorCorrectionLevel: 'M' })
+const types = {
+  html: 'text/html',
+  css: 'text/css',
+  js: 'text/javascript',
+  png: 'image/png',
+  woff2: 'font/woff2',
+  svg: 'image/svg+xml',
+}
+
+async function serve(req, res) {
+  try {
+    let path = new URL(req.url, 'http://localhost').pathname
+    if (['/', '/tv', '/play'].includes(path)) path = '/index.html'
+    const type = types[path.split('.').pop()]
+    if (!type || !/^\/[\w./-]+$/.test(path) || path.includes('..')) throw Error()
+    const content = path === '/qr.svg' ? qr : await readFile(new URL('./public' + path, import.meta.url))
+    res.writeHead(200, {
+      'Content-Type': type,
+      'Cache-Control': 'no-cache',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    res.end(content)
+  } catch {
+    res.writeHead(404).end()
+  }
+}
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
+function upgrade(req, socket, head) {
+  const allowed = [
+    process.env.PUBLIC_URL && origin,
+    'http://' + req.headers.host,
+    'https://' + req.headers.host,
+  ]
+  if (req.url !== '/ws' || (req.headers.origin && !allowed.includes(req.headers.origin)))
+    return socket.destroy()
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+}
+
+const owners = new Map()
+function send(ws, msg) {
+  if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
+}
+wss.on('connection', (ws, req) => {
+  ws.alive = true
+  ws.on('error', () => ws.terminate())
+  ws.on('pong', () => (ws.alive = true))
+  let frames = 0,
+    start = Date.now()
+  ws.on('message', (raw) => {
+    const now = Date.now()
+    if (now - start > 1000) {
+      start = now
+      frames = 0
+    }
+    if (++frames > 90) return
+    let m
+    try {
+      m = JSON.parse(raw)
+    } catch {
+      return
+    }
+    if (!m || typeof m !== 'object') return
+    if (m.type === 'hello' && !ws.joined) {
+      if (m.tv) {
+        ws.host =
+          (!privateTest && key === m.key) ||
+          (!process.env.PUBLIC_URL &&
+            !process.env.HOST_KEY &&
+            (!privateTest || local.includes(req.socket.localAddress)) &&
+            local.includes(req.socket.remoteAddress) &&
+            !req.headers['x-forwarded-for'] &&
+            /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host))
+        send(ws, { type: 'welcome', joinURL, host: ws.host })
+      } else {
+        const { player, token, error } = room.join(m.name, m.token)
+        if (error) return send(ws, { type: 'error', error })
+        const prev = owners.get(player)
+        owners.set(player, ws)
+        if (prev) {
+          room.stop(player.id, now)
+          prev.close(4001, 'Opened elsewhere')
+        }
+        ws.player = player
+        send(ws, { type: 'welcome', token })
+      }
+      ws.joined = true
+      return
+    }
+    if (!ws.joined || m.round !== room.round) return
+    if (ws.host && m.type === 'host') {
+      if (m.action === 'next' && room.engine && m.until !== room.engine.view(null, now).until) return
+      const target = room.players.find((p) => p.id === m.id)
+      room.host(m.action, now, m.id)
+      if (target && !room.players.includes(target)) owners.get(target)?.close(4002)
+    }
+    if (ws.player && owners.get(ws.player) === ws) {
+      if (m.type === 'leave' && room.phase === 'lobby') {
+        room.remove(ws.player)
+        ws.close(4002)
+      } else room.input(ws.player, m, now)
+    }
+  })
+  ws.on('close', () => {
+    if (ws.player && owners.get(ws.player) === ws) {
+      owners.delete(ws.player)
+      room.disconnect(ws.player, Date.now())
+    }
+  })
+})
+
+let last = Date.now()
+setInterval(() => {
+  const now = Date.now()
+  room.tick(now, Math.max(0, Math.min(0.1, (now - last) / 1000)))
+  last = now
+  for (const ws of wss.clients) {
+    if (!ws.joined || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 64000) continue
+    const state = JSON.stringify(room.view(ws.player || null, now))
+    if (state === ws.last) continue
+    ws.last = state
+    ws.send('{"type":"state","now":' + now + ',"s":' + state + '}')
+  }
+}, 1000 / 30)
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.alive) ws.terminate()
+    else {
+      ws.alive = false
+      ws.ping()
+      send(ws, { type: 'sync', now: Date.now() })
+    }
+  }
+}, 5000)
+// Both listeners share one room. Private tests never fall back to a wildcard bind.
+const bindings = privateTest ? ['127.0.0.1', address.ip] : [process.env.BIND || '0.0.0.0']
+await Promise.all(
+  bindings.map(
+    (host) =>
+      new Promise((resolve, reject) => {
+        createServer(serve).on('upgrade', upgrade).once('error', reject).listen(port, host, resolve)
+      }),
+  ),
+)
+console.log('TV      http://localhost:' + port + '/tv')
+console.log('Phones  ' + joinURL)
+if (process.env.PUBLIC_URL || process.env.HOST_KEY) console.log('Host    ' + origin + '/tv#' + key)
+if (!address && !process.env.PUBLIC_URL) console.warn('No LAN found. Set PUBLIC_URL for phone play.')

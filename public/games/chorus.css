@@ -1,0 +1,137 @@
+@import './social.css';
+
+.choir-score {
+  display: flex;
+  color: var(--ice);
+  font-size: 28px;
+}
+.choir-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 23px;
+}
+.choir-members div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 0 1 auto;
+  max-width: 48%;
+}
+.choir-members span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.choir-members .portrait {
+  width: 36px;
+  height: 36px;
+}
+.choir-members.choir-compact {
+  gap: 6px;
+}
+.choir-compact div {
+  padding: 2px 6px;
+  background: #0007;
+}
+.choir-write {
+  display: grid;
+  gap: 18px;
+}
+.choir-write input {
+  border: 3px solid var(--lime);
+  background: #051304;
+  color: white;
+  caret-color: var(--lime);
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 62px;
+  padding: 8px 14px;
+  font: inherit;
+  border-radius: 0;
+  font-size: 23px;
+}
+.choir-write input::placeholder {
+  color: #b0c1ba;
+}
+.choir-write button {
+  font-size: 26px;
+}
+@media (min-width: 570px) and (orientation: landscape) {
+  .choir-write {
+    grid-template-columns: minmax(0, 1fr) 170px;
+  }
+}
+
+/* Each question advances the note across one floating tile. */
+.post-trail {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 185px;
+  gap: 62px;
+  padding-bottom: 8px;
+}
+.post-trail::before,
+.post-trail::after {
+  content: '';
+  width: 168px;
+  height: 166px;
+  image-rendering: pixelated;
+  background:
+    url('/assets/world/pine.png') 7% 75%/100px auto no-repeat,
+    url('/assets/world/pine.png') 88% 100%/65px auto no-repeat;
+}
+.post-trail::after {
+  transform: scaleX(-1);
+}
+.post-trail div {
+  position: relative;
+  width: 114px;
+  height: 78px;
+  background: url('/assets/world/floe.png') center/contain no-repeat;
+  image-rendering: pixelated;
+}
+.post-trail div:nth-child(even) {
+  margin-bottom: 26px;
+}
+.post-trail div:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 24px;
+  left: 124px;
+  width: 42px;
+  border-top: 5px dotted var(--ice);
+  transform: rotate(-12deg);
+}
+.post-trail div:nth-child(even)::after {
+  transform: rotate(12deg);
+  top: 45px;
+}
+.post-trail .current {
+  filter: drop-shadow(0 0 17px #68deff88);
+}
+.post-trail img,
+.post-trail i,
+.post-trail .post-stamp {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.post-trail img {
+  width: 44px;
+  opacity: 0.65;
+}
+.post-trail i {
+  width: 45px;
+  height: 31px;
+  background: var(--lime);
+  clip-path: polygon(0 36%, 15% 16%, 37% 52%, 84% 0, 100% 20%, 37% 100%);
+}
+.post-trail .post-stamp {
+  width: 88px;
+  filter: none;
+}

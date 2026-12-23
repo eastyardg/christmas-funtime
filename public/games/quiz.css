@@ -1,0 +1,333 @@
+.q-0 {
+  --tone: #ff666b;
+}
+.q-1 {
+  --tone: var(--ice);
+}
+.q-2 {
+  --tone: var(--gold);
+}
+.q-3 {
+  --tone: var(--lime);
+}
+
+.q-tv {
+  height: 100%;
+  display: grid;
+  grid-template-rows: 52px 166px 610px 56px;
+  align-items: center;
+}
+.q-info {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  font-size: 32px;
+  font-weight: bold;
+}
+.q-info strong,
+.q-hint strong {
+  color: var(--lime);
+}
+.q-status {
+  text-align: right;
+}
+.q-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.16em;
+  white-space: pre;
+}
+.q-progress i {
+  background: #384237;
+  width: 0.56em;
+  height: 0.34em;
+}
+.q-progress i.done {
+  background: #588936;
+}
+.q-progress i.current {
+  background: var(--lime);
+  height: 0.64em;
+}
+.q-tv h2 {
+  text-align: center;
+  font-size: 61px;
+  line-height: 1.05;
+  text-wrap: balance;
+  padding: 0 24px;
+}
+.q-hint {
+  font-size: 34px;
+  text-align: center;
+  align-self: end;
+}
+
+.q-board {
+  width: 1760px;
+  height: 610px;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 24px;
+}
+.q-answer,
+.q-options button {
+  --cut: 28px;
+  --shape: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  clip-path: var(--shape);
+  position: relative;
+  background: var(--tone);
+  isolation: isolate;
+}
+.q-answer::before,
+.q-options button::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  clip-path: var(--shape);
+  z-index: -1;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--tone) 20%, #000), #030504 62%);
+}
+.q-answer::after {
+  content: '';
+  position: absolute;
+  inset: 10px;
+  z-index: -1;
+  background: radial-gradient(var(--tone) 1.6px, transparent 2px) center / 22px 22px;
+  opacity: 0.45;
+  mask-image: linear-gradient(90deg, black, transparent 45%);
+}
+.q-caption {
+  height: 100%;
+  padding: 0 44px;
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  font-weight: bold;
+  font-size: 56px;
+}
+.q-caption b,
+.q-options b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--tone);
+  color: #000;
+  clip-path: polygon(16% 0, 100% 0, 100% 84%, 84% 100%, 0 100%, 0 16%);
+  font-size: 100px;
+  height: 128px;
+  width: 128px;
+}
+.q-caption small {
+  margin-left: auto;
+  font-size: 0.75em;
+  white-space: nowrap;
+}
+.q-answer.q-win::before {
+  background: var(--tone);
+}
+.q-win .q-caption {
+  color: #000;
+}
+.q-win .q-caption b {
+  color: var(--tone);
+  background: #000;
+}
+.q-answer.q-dim {
+  opacity: 0.48;
+}
+
+/* Zone edges share coordinates with corner() on the server. */
+.q-arena {
+  grid-template-columns: 655px 655px;
+  grid-template-rows: 264px 264px;
+  gap: 82px 450px;
+  background:
+    radial-gradient(#8adfff30 1.6px, transparent 2px) center / 28px 28px,
+    repeating-linear-gradient(
+      140deg,
+      #8adfff06 0 28px,
+      transparent 28px 80px,
+      #8adfff06 80px 84px,
+      transparent 84px 198px
+    ),
+    radial-gradient(ellipse, #113143, #03151c 70%);
+}
+.q-arena .q-answer {
+  --cut: 16px;
+  display: flex;
+  align-items: start;
+}
+.q-arena .q-answer.q-2,
+.q-arena .q-answer.q-3 {
+  align-items: end;
+}
+.q-arena .q-answer:not(.q-win)::before {
+  background: color-mix(in srgb, var(--tone) 14%, #061015);
+}
+.q-arena .q-answer::after {
+  opacity: 0.3;
+  mask-image: none;
+  inset: 12px;
+}
+.q-arena .q-caption {
+  width: 100%;
+  height: 80px;
+  padding: 0 22px;
+  font-size: 44px;
+  gap: 22px;
+}
+.q-arena .q-caption b {
+  width: 56px;
+  height: 56px;
+  font-size: 44px;
+}
+.q-runner {
+  position: absolute;
+  left: -36px;
+  top: -46px;
+  width: 72px;
+  height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.q-runner span {
+  font-size: 24px;
+  font-weight: bold;
+  white-space: nowrap;
+  padding: 0 7px;
+  background: #000;
+  line-height: 26px;
+}
+.q-runner .actor {
+  width: 48px;
+  height: 60px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 1px #000b);
+}
+.q-offline {
+  opacity: 0.45;
+}
+.q-point span::after {
+  content: ' +';
+  color: var(--lime);
+}
+
+.q-phone {
+  min-height: 100%;
+  padding: 10px 0 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.q-phone .q-info {
+  display: flex;
+  justify-content: space-between;
+  font-size: clamp(18px, 5.4vw, 26px);
+}
+.q-phone h2 {
+  margin: auto;
+  font-size: clamp(23px, 6vw, 32px);
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.q-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  flex: 1;
+  max-height: 54dvh;
+}
+.q-options button {
+  --cut: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  font-size: clamp(20px, 5vw, 28px);
+  font-weight: bold;
+  line-height: 1.04;
+  min-height: 98px;
+  touch-action: manipulation;
+  overflow-wrap: anywhere;
+}
+.q-options button::before {
+  inset: 2px;
+}
+.q-options b {
+  width: 1.4em;
+  height: 1.4em;
+  font-size: 1.35em;
+}
+.q-options button:disabled:not(.q-picked) {
+  opacity: 0.45;
+}
+.q-options button.q-picked,
+.q-options button:active {
+  color: black;
+  opacity: 1;
+}
+.q-options .q-picked::before,
+.q-options button:active::before {
+  background: var(--tone);
+}
+.q-options .q-picked b {
+  background: black;
+  color: var(--tone);
+}
+.q-phone p,
+.q-steer {
+  font-size: 20px;
+  text-align: center;
+}
+.q-verdict {
+  margin: auto;
+}
+.q-verdict strong {
+  font-size: clamp(66px, 20vw, 110px);
+  color: var(--red);
+}
+.q-verdict strong.q-success {
+  color: var(--lime);
+}
+.q-verdict p {
+  margin: 32px 0 4px;
+}
+.q-verdict b {
+  font-size: 32px;
+  color: var(--tone);
+}
+
+@media (max-height: 550px) and (orientation: landscape) {
+  .q-phone {
+    gap: 8px;
+  }
+  .q-phone h2 {
+    font-size: 22px;
+  }
+  .q-options {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+  .q-options button {
+    font-size: 18px;
+  }
+  .q-verdict strong {
+    font-size: 44px;
+  }
+  .q-verdict p {
+    margin-top: 12px;
+  }
+}

@@ -1,0 +1,446 @@
+{
+  "assets": [
+    {
+      "id": "fir",
+      "file": "assets/lobby/fir.png",
+      "size": [
+        640,
+        768
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "star",
+      "file": "assets/lobby/star.png",
+      "size": [
+        160,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "bauble",
+      "file": "assets/lobby/bauble.png",
+      "size": [
+        96,
+        112
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0
+      ]
+    },
+    {
+      "id": "parcel-tall",
+      "file": "assets/lobby/parcel-tall.png",
+      "size": [
+        160,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "parcel-small",
+      "file": "assets/lobby/parcel-small.png",
+      "size": [
+        128,
+        112
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "parcel-wide",
+      "file": "assets/lobby/parcel-wide.png",
+      "size": [
+        176,
+        144
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "halo",
+      "file": "assets/lobby/halo.png",
+      "size": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "santa",
+      "file": "assets/portraits/santa.png",
+      "size": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "elf",
+      "file": "assets/portraits/elf.png",
+      "size": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "deer",
+      "file": "assets/portraits/deer.png",
+      "size": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "title-top",
+      "file": "assets/ui/title-top.png",
+      "size": [
+        1440,
+        192
+      ],
+      "alpha": true,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "title-bottom",
+      "file": "assets/ui/title-bottom.png",
+      "size": [
+        1440,
+        192
+      ],
+      "alpha": true,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "corner",
+      "file": "assets/ui/corner.png",
+      "size": [
+        128,
+        128
+      ],
+      "alpha": true,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "field",
+      "file": "assets/ui/field.png",
+      "size": [
+        856,
+        148
+      ],
+      "alpha": true,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "action",
+      "file": "assets/ui/action.png",
+      "size": [
+        856,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "chevron",
+      "file": "assets/ui/chevron.png",
+      "size": [
+        32,
+        56
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "stick-base",
+      "file": "assets/ui/stick-base.png",
+      "size": [
+        384,
+        384
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "stick-cap",
+      "file": "assets/ui/stick-cap.png",
+      "size": [
+        144,
+        144
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "action-pad",
+      "file": "assets/ui/action-pad.png",
+      "size": [
+        288,
+        288
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "secondary-pad",
+      "file": "assets/ui/secondary-pad.png",
+      "size": [
+        192,
+        192
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "signal",
+      "file": "assets/ui/signal.png",
+      "size": [
+        48,
+        48
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "santa-idle",
+      "file": "assets/actors/santa-idle.png",
+      "size": [
+        128,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "santa-step",
+      "file": "assets/actors/santa-step.png",
+      "size": [
+        128,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "elf-idle",
+      "file": "assets/actors/elf-idle.png",
+      "size": [
+        128,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "elf-step",
+      "file": "assets/actors/elf-step.png",
+      "size": [
+        128,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "deer-idle",
+      "file": "assets/actors/deer-idle.png",
+      "size": [
+        128,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "deer-step",
+      "file": "assets/actors/deer-step.png",
+      "size": [
+        128,
+        160
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "snow-tile",
+      "file": "assets/world/snow-tile.png",
+      "size": [
+        256,
+        256
+      ],
+      "alpha": false,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "ice-tile",
+      "file": "assets/world/ice-tile.png",
+      "size": [
+        256,
+        256
+      ],
+      "alpha": false,
+      "pivot": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "id": "pine",
+      "file": "assets/world/pine.png",
+      "size": [
+        256,
+        320
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "rock",
+      "file": "assets/world/rock.png",
+      "size": [
+        160,
+        112
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "beacon",
+      "file": "assets/world/beacon.png",
+      "size": [
+        192,
+        208
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "floe",
+      "file": "assets/world/floe.png",
+      "size": [
+        256,
+        176
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    },
+    {
+      "id": "podium",
+      "file": "assets/world/podium.png",
+      "size": [
+        256,
+        144
+      ],
+      "alpha": true,
+      "pivot": [
+        0.5,
+        1
+      ]
+    }
+  ]
+}

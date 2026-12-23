@@ -1,0 +1,238 @@
+.post-wait,
+.post-board {
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 26px;
+}
+.post-wait {
+  background-image: radial-gradient(#9aff6030 1.5px, transparent 2px);
+  background-size: 32px 32px;
+  position: relative;
+  isolation: isolate;
+}
+.post-wait::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at center, #000 38%, transparent 86%),
+    linear-gradient(#000, transparent 15% 85%, #000);
+}
+.post-wait .post-stamp {
+  width: 175px;
+  filter: drop-shadow(0 4px 30px #f7bd352a);
+}
+.post-wait h2 {
+  width: 1550px;
+  font-size: 79px;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.post-blank {
+  color: var(--lime);
+  white-space: nowrap;
+}
+.post-wait p {
+  font-size: 38px;
+  color: var(--ice);
+}
+.post-wait strong {
+  font-size: 34px;
+}
+.post-meter {
+  display: flex;
+  gap: 16px;
+  margin-top: 30px;
+}
+.post-meter i {
+  width: 66px;
+  height: 20px;
+  border: 3px solid #4f743a;
+  transform: skewX(-20deg);
+}
+.post-meter i.filled {
+  background: var(--lime);
+  box-shadow: 0 0 16px #85fa3433;
+  border-color: var(--lime);
+}
+.post-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 25px;
+  font-size: 32px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  color: var(--lime);
+}
+.post-rule::before,
+.post-rule::after {
+  content: '';
+  width: 170px;
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    currentColor 65%,
+    transparent 65% 71%,
+    currentColor 71% 94%,
+    transparent 94% 97%,
+    currentColor 97%
+  );
+}
+.post-rule::after {
+  transform: scaleX(-1);
+}
+.post-board {
+  gap: 16px;
+  padding: 8px 0;
+}
+.post-board h2 {
+  max-width: 1640px;
+  font-size: 48px;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.post-hint {
+  font-size: 33px;
+  color: var(--ice);
+}
+.post-grid {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: calc(var(--cols) * 840px);
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  align-content: center;
+  --text-size: 42px;
+}
+.post-grid[data-cols='1'] {
+  --text-size: 60px;
+  max-width: 1300px;
+}
+.post-grid[data-cols='3'] {
+  --text-size: 35px;
+}
+.post-grid[data-cols='4'] {
+  --text-size: 31px;
+}
+.post-grid[data-rows='3'] {
+  --text-size: 28px;
+}
+.post-empty {
+  font-size: 62px;
+  color: var(--gold);
+  margin: auto;
+}
+.post-tile {
+  --edge: #436958;
+  --fill: #081915;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 6px;
+  padding: 16px 21px;
+  text-align: left;
+  background: var(--edge);
+  clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+}
+.post-tile::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  background: var(--fill);
+  clip-path: inherit;
+  z-index: -1;
+}
+.post-tile.post-win {
+  --edge: var(--lime);
+  --fill: #102807;
+}
+.post-tile p {
+  margin-block: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.05;
+  font-size: var(--text-size);
+  text-wrap: balance;
+}
+.post-tile strong {
+  margin-left: auto;
+  color: var(--gold);
+}
+.post-win strong {
+  color: var(--lime);
+}
+.post-grid[data-rows='3'] .post-tile {
+  padding: 12px 19px;
+}
+.post-phone {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 3px 1px 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.post-phone h2 {
+  font-size: clamp(23px, 6.6vw, 32px);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+.post-phone p {
+  font-size: 20px;
+  color: var(--ice);
+}
+.post-phone small {
+  font-size: 16px;
+  color: #cad5cd;
+}
+.post-time {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 21px;
+  color: var(--lime);
+}
+.post-time b {
+  margin-left: auto;
+  color: var(--gold);
+}
+.post-time .post-stamp {
+  width: 45px;
+}
+.post-locked {
+  margin: auto 0;
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  text-align: center;
+  padding: 35px 0;
+}
+.post-locked strong {
+  font-size: 29px;
+  color: var(--lime);
+}
+.post-locked .post-points {
+  font-size: 77px;
+  color: var(--gold);
+}
+@media (max-height: 650px) {
+  .post-phone {
+    gap: 12px;
+  }
+  .post-time .post-stamp {
+    width: 32px;
+  }
+}

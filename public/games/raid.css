@@ -1,0 +1,49 @@
+.raid-field {
+  display: block;
+  width: 1760px;
+  height: 824px;
+  image-rendering: pixelated;
+}
+.raid-ribbon {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 32px;
+}
+.raid-ribbon b {
+  color: var(--lime);
+}
+.raid-summary {
+  color: var(--gold);
+  line-height: 1.15;
+  font-size: clamp(18px, 5.5vw, 25px);
+  text-align: center;
+}
+.raid-vitals {
+  color: var(--red);
+  font-family: sans-serif;
+}
+.raid-bag {
+  margin-top: 6px;
+  font-size: 18px;
+  color: white;
+}
+.raid-bag .action {
+  font-size: 20px;
+  padding: 0 20px;
+  min-height: 48px;
+}
+.raid-done {
+  text-align: center;
+  display: grid;
+  height: 100%;
+  align-content: center;
+  gap: 20px;
+}
+.raid-done h2 {
+  color: var(--gold);
+}
+.raid-done span {
+  color: var(--lime);
+}
