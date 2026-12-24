@@ -12,13 +12,13 @@
 
 </div>
 
-Put the glögi on, pass around the gingerbread, and give everyone a seat on the sofa. Tonight’s first job is to find Santa’s missing star in the Finnish woods. You can all ride home together and split the loot. Then somebody opens a red present.
+Put the glögi on, pass around the gingerbread, and give everyone a seat on the sofa. Race up the mountain to claim the cabin, or start a Winter Cup from the TV lobby.
 
-![Nine players at the sleigh, with two frozen lakes and a warm cabin to explore](docs/raid.png)
+![Nine players below the cabin in Summit Showdown](docs/raid.png)
 
 ## ☕ Gather round
 
-You’ll need a laptop with **Node.js 24+** and npm, a shared screen, and a phone browser for each player. On home Wi-Fi, guests can join straight from the camera app. The laptop runs the whole game, including the artwork and sound.
+You’ll need a laptop with **Node.js 24+** and npm, a shared screen, and a phone browser for each player. On home Wi-Fi, guests can join straight from the camera app. The laptop runs the game and sends each phone its own view. Phones with WebGL 2 draw the 3D races locally.
 
 ```sh
 git clone https://github.com/eastyardg/christmas-funtime.git
@@ -36,11 +36,13 @@ npm start
 
 ## 🎁 The games
 
-### 1 · The Star Heist
+### 1 · Summit Showdown
 
-You have 135 seconds to find the star in one of three gold gifts. Red gifts hide coins and sometimes an axe. Only your phone shows what you found. Open **BAG** to arm or stow the axe. Two hits knock a rival out and leave their loot on the snow.
+Steer with the stick. Run over gifts to heal or equip the pictured weapon. The large button targets your nearest rival in range. Dodge snowballs and gunfire, or close in for a two-hit axe knockout. **Kick** sends a nearby rival tumbling downhill. Playing alone adds two computer opponents.
 
-Bring the star to the green sleigh ring and tap **BOARD**. Everyone else has 22 seconds to get aboard. The star alone is worth 1,800 points. Everyone on the sleigh splits the haul equally, rounded down. Leave the star behind and nobody scores.
+Hold the summit alone for 5 points per second (up to 150), plus 40 per knockout. The storm closes in as the fight progresses. If several players survive 80 seconds, summit time decides who gets the key hunt, followed by health and distance to the summit.
+
+The last survivor has 35 seconds to search the gold gifts with **Open**. Find the key, return to the cabin door and tap **Enter** for 350 points.
 
 ### 2 · Polar Quiz
 
@@ -60,9 +62,17 @@ After Sleigh Mail, choose **Finish** to head straight to the podium or **Bonus �
 
 <div align="center">
 <img src="docs/phone.png" width="25%" alt="Phone join screen with a glowing Christmas tree">
-<img src="docs/controller.png" width="25%" alt="Movement stick, inventory and action buttons">
+<img src="docs/controller.png" width="25%" alt="Movement stick, weapon and kick buttons">
 <img src="docs/hand.png" width="25%" alt="A private hand of four punchlines">
 </div>
+
+## Winter Cup
+
+After the first player joins, select **Winter Cup** on the TV to race all three events or choose one. In Snowmobile Rally and Team Bobsleigh, turn the phone sideways for a full-screen view. Use the arrows or enable tilt over HTTPS. On a private Tailscale network, run `tailscale serve --https=8443 http://127.0.0.1:2413` and keep it open. Run `npm run winter` in a second terminal and open [the TV](http://localhost:2413/tv).
+
+- **Snowmobile Rally** runs two laps. Line up with the green gates to build speed.
+- **Ski Jumping** rewards takeoff timing, lean and landing.
+- **Team Bobsleigh** combines crew inputs on a 1.4 km course. Drag toward the inside edge of either arrow for a gentler lean. Tap the camera name to switch views. On a desktop controller use the arrow keys to lean and D to toggle physics data.
 
 ## 🔔 Host controls
 
@@ -72,7 +82,7 @@ After Sleigh Mail, choose **Finish** to head straight to the podium or **Bonus �
 | Enter | Advance the lobby, briefing or standings. At the bonus choice, Enter starts Snow Chorus |
 | M | Toggle the TV’s sound effects |
 | Escape | Ask to reset the match and scores |
-| End Raid / Skip Timer | Score whoever is aboard now or advance the current timed step |
+| End Fight / Skip Timer | Keep fight points earned so far or advance the current timed step |
 | Play Again | Keep connected players and start fresh |
 
 Players can tap **Ready** between games. The host decides when to continue, so there’s time for a refill. If a phone goes to sleep, reopen the same link in the same browser. Refreshing the TV preserves the match. Stopping the server clears it.
@@ -94,7 +104,7 @@ Use `PORT` to change the default 2412. In standard mode, `BIND` controls the lis
 
 ## 🛠 Make it yours
 
-Swap in a family in-joke in [the quiz](games/questions.js). Give each question four choices, use a zero-based correct index, and set `arena: true` for movement. You can also edit [the punchlines](games/cards.js), [the consensus prompts](games/chorus.js) and [the forest map](public/games/raid-map.js). Restart the server before guests join.
+Swap in a family in-joke in [the quiz](games/questions.js). Give each question four choices, use a zero-based correct index, and set `arena: true` for movement. You can also edit [the punchlines](games/cards.js), [the consensus prompts](games/chorus.js) and [the summit map](public/games/raid-map.js). Restart the server before guests join.
 
 The Node.js server runs a single in-memory room at 30 ticks per second. It resolves movement, loot, votes and scores. WebSockets carry separate TV and phone views. The browser draws the forest with Canvas 2D and plays short synthesised cues. No database or dedicated GPU is needed.
 

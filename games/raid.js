@@ -1,266 +1,354 @@
 import { randomInt } from 'node:crypto'
-import { gifts, pines, rocks, walls, ice, sleigh } from '../public/games/raid-map.js'
+import { caches, door, foot, gifts, halfWidth, maxHP, summit } from '../public/games/raid-map.js'
 
-const obstacles = [
-  ...rocks.map(([x, y]) => [x, y, 14]),
-  ...pines.map(([x, y, size]) => [x, y, size ? 15 : 10]),
-]
-const clamp = (n, low, high) => Math.min(high, Math.max(low, n))
-const inside = (p, x, y, rx, ry) => ((p.x - x) / rx) ** 2 + ((p.y - y) / ry) ** 2 <= 1
+const weapons = {
+  snow: { damage: 1, force: 225, reach: 248, speed: 330, cooldown: 610, verb: 'TOSS' },
+  gun: { damage: 2, force: 150, reach: 360, speed: 680, cooldown: 520, verb: 'FIRE' },
+  axe: { damage: 3, force: 355, reach: 54, cooldown: 790, verb: 'AXE' },
+  kick: { damage: 1, force: 575, reach: 44, cooldown: 850, verb: 'KICK' },
+}
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
+const living = (p) => p.hp > 0
+const available = (p) => living(p) && p.player.online
+const onHill = (p) => distance(p, summit) <= summit.radius
+const points = (p) => Math.floor(p.hold) * 5 + p.kills * 40 + (p.won ? 350 : 0)
 
-function move(p, dt, now) {
-  // Steering on the ice has inertia. A released or expired stick always stops.
-  const steering = p.dx || p.dy
-  const glide = steering && ice.some((zone) => inside(p, ...zone)) ? 1 - Math.exp(-5 * dt) : 1
-  const speed = now < p.protectedUntil ? 104 : 80
-  p.vx += (p.dx * speed - p.vx) * glide
-  p.vy += (p.dy * speed - p.vy) * glide
-  const x = clamp(p.x + p.vx * dt, 28, 852)
-  if (!walls.some(([l, t, r, b]) => x >= l - 4 && x <= r + 4 && p.y >= t - 4 && p.y <= b + 4)) p.x = x
-  const y = clamp(p.y + p.vy * dt, 47, 384)
-  if (!walls.some(([l, t, r, b]) => p.x >= l - 4 && p.x <= r + 4 && y >= t - 4 && y <= b + 4)) p.y = y
-  for (const [cx, cy, radius] of obstacles) {
-    const d = Math.hypot(p.x - cx, p.y - cy)
-    if (d < radius && d > 0) {
-      p.x = cx + ((p.x - cx) * radius) / d
-      p.y = cy + ((p.y - cy) * radius) / d
+function stock(draw) {
+  const crates = []
+  for (const count of [4, 5, 6, 7, 4]) {
+    const row = ['axe', 'hp', 'gun', 'snow', 'axe', 'hp', 'gun'].slice(0, count)
+    while (row.length) {
+      const [item] = row.splice(draw(row.length), 1)
+      crates.push({ ...gifts[crates.length], item, ready: 0 })
     }
   }
+  return crates
 }
 
-// A short interaction ray must not reach through the cabin walls.
-function reachable(a, b, range) {
-  if (distance(a, b) > range) return false
-  for (let i = 1; i < 10; i++) {
-    const x = a.x + ((b.x - a.x) * i) / 10,
-      y = a.y + ((b.y - a.y) * i) / 10
-    if (walls.some(([l, t, r, bt]) => x >= l && x <= r && y >= t && y <= bt)) return false
+function spawn(player, i, total) {
+  const arc = Math.min(2.46, 0.88 + 0.23 * (total - 2))
+  const angle = (i / (total - 1) - 0.5) * arc
+  return {
+    id: player.id,
+    player,
+    x: 440 + 219 * Math.sin(angle),
+    y: summit.y + 219 * Math.cos(angle),
+    dx: 0,
+    dy: 0,
+    vx: 0,
+    vy: 0,
+    hp: maxHP,
+    hold: 0,
+    kills: 0,
+    weapon: 'snow',
+    ammo: 4,
+    ready: 0,
+    kick: 0,
+    safe: 0,
+    hit: 0,
   }
-  return true
 }
 
-function lootTable(draw) {
-  const values = gifts.map((_, i) => (i < 3 ? 150 : 50 + 25 * draw(3)))
-  const slots = values.map((_, i) => i).slice(3)
-  const axes = new Set()
-  for (let i = 0; i < 5; i++) axes.add(slots.splice(draw(slots.length), 1)[0])
-  const star = draw(3)
-  return gifts.map(([x, y], i) => ({
-    x,
-    y,
-    coins: i === star ? 1800 : values[i],
-    axe: axes.has(i),
-    star: i === star,
-    opened: false,
-  }))
+function move(p, dt) {
+  const speed = p.player.bot ? 74 : 127
+  const steer = Math.hypot(p.vx, p.vy) > 140 ? 0.2 : 1
+  const climb = p.dy < 0 ? 0.84 : 1.12
+  p.y = clamp(p.y + (p.dy * speed * climb * steer + p.vy) * dt, door.y, foot)
+  const width = halfWidth(p.y)
+  p.x = clamp(p.x + (p.dx * speed * steer + p.vx) * dt, 440 - width, 440 + width)
+  const decay = Math.exp(-4.2 * dt)
+  p.vx *= decay
+  p.vy *= decay
+}
+
+function nearest(p, party, reach) {
+  let target
+  for (const q of party) {
+    if (q === p || !available(q)) continue
+    const d = distance(p, q)
+    if (d <= reach) {
+      reach = d
+      target = q
+    }
+  }
+  return target
+}
+
+function message(p, note, time) {
+  p.note = note
+  p.noteUntil = time + 1250
 }
 
 export function create(players, now, draw = randomInt) {
-  const boxes = lootTable(draw)
-  const party = players.map((player, i) => {
-    const angle = (Math.PI * 2 * i) / players.length
-    return {
-      player,
-      id: player.id,
-      x: sleigh.x + Math.sin(angle) * 84,
-      y: 339 - Math.cos(angle) * 41,
-      dx: 0,
-      dy: 0,
-      vx: 0,
-      vy: 0,
-      hp: 2,
-      coins: 0,
-      star: false,
-      axe: false,
-      armed: false,
-      bag: false,
-      boarded: false,
-      protectedUntil: 0,
-      hitAt: 0,
-      readyAt: 0,
-    }
-  })
-  let until = now + 135000
-  let boarding = false
-  const packs = []
-  const active = (p) => p.hp > 0 && !p.boarded
-  const aboard = () => party.filter((p) => p.boarded)
-  const haul = () => aboard().reduce((sum, p) => sum + p.coins, 0)
-  const atBase = (p) => inside(p, sleigh.x, sleigh.y, sleigh.rx, sleigh.ry)
-
-  function message(p, text, time) {
-    p.note = text
-    p.noteUntil = time + 2600
+  const roster = [...players]
+  if (players.length === 1) {
+    roster.unshift({ id: 'CPU1', bot: true, online: true, avatar: 'elf', color: '#88ff4e' })
+    roster.push({ id: 'CPU2', bot: true, online: true, avatar: 'deer', color: '#ffa841' })
   }
-
-  function drop(p) {
-    if (!p.coins && !p.axe) return
-    packs.push({ x: p.x, y: p.y, coins: p.coins, axe: p.axe, star: p.star })
-    p.coins = 0
-    p.axe = p.star = p.armed = false
-  }
-
-  function choice(p, time) {
-    if (atBase(p) && (p.star || boarding)) return { verb: 'BOARD' }
-    const pack = packs.find((q) => reachable(p, q, 29))
-    if (pack) return { verb: 'TAKE', item: pack }
-    const gift = boxes.find((q) => !q.opened && reachable(p, q, 29))
-    if (gift) return { verb: 'OPEN', item: gift }
-    if (!p.armed) return { verb: 'OPEN' }
-    if (time < p.readyAt) return { verb: 'WAIT' }
-    const target = party
-      .filter(
-        (q) => q !== p && active(q) && q.player.online && time >= q.protectedUntil && reachable(p, q, 38),
-      )
-      .sort((a, b) => distance(p, a) - distance(p, b))[0]
-    return { verb: 'HIT', target }
-  }
-
-  function act(p, time) {
-    const { verb, item, target } = choice(p, time)
-    if (verb === 'BOARD') {
-      p.boarded = true
-      if (!boarding) {
-        boarding = true
-        until = time + 22000
-      }
-    } else if (item) {
-      if (verb === 'TAKE') packs.splice(packs.indexOf(item), 1)
-      else item.opened = true
-      p.coins += item.coins
-      p.star ||= item.star
-      p.axe ||= item.axe
-      const extra = item.star ? 'Star! Board the sleigh' : item.axe ? 'Axe! Arm in BAG' : 'Coins'
-      message(p, extra + ' +' + item.coins, time)
-    } else if (target) {
-      p.hitAt = time
-      p.readyAt = time + 1400
-      target.hp--
-      target.protectedUntil = time + 2600
-      if (!target.hp) {
-        target.dropped = Boolean(target.coins || target.axe)
-        drop(target)
-      }
-      message(p, (target.hp ? 'Hit ' : 'Knocked out ') + target.id, time)
-      message(target, 'Hit by ' + p.id + '! Run!', time)
-    } else if (verb === 'HIT') message(p, 'Get closer to a rival', time)
-    else if (verb !== 'WAIT') message(p, atBase(p) ? 'Bring the star first' : 'Get closer to a gift', time)
-  }
+  const party = roster.map((player, i) => spawn(player, i, roster.length))
+  const boxes = stock(draw)
+  const shots = []
+  const events = []
+  const deadline = now + 80000
+  let until = deadline,
+    survivor,
+    keyIndex,
+    hasKey = false
+  const searched = new Set()
+  const radius = (time) => clamp(35 + (deadline - time - 6000) * 0.008, 35, 490)
+  const cacheAt = (p) => caches.findIndex((box, i) => !searched.has(i) && distance(p, box) <= 33)
 
   function finish() {
-    const share = Math.floor(haul() / Math.max(1, aboard().length))
-    game.result = Object.fromEntries(party.map((p) => [p.id, p.boarded ? share : 0]))
+    game.result ??= Object.fromEntries(party.filter((p) => !p.player.bot).map((p) => [p.id, points(p)]))
   }
+
+  function startHunt(p, time) {
+    if (!p || p.player.bot) return finish()
+    survivor = p
+    until = time + 35000
+    keyIndex = draw(caches.length)
+    shots.length = 0
+    p.vx = p.vy = 0
+    message(p, 'Search the gold gifts', time)
+  }
+
+  function eliminate(p, time, attacker) {
+    p.hp = 0
+    if (attacker) attacker.kills++
+    if (players.length === 1 && !p.player.bot) return finish()
+    events.push({ x: p.x, y: p.y, text: attacker ? attacker.id + ' KO ' + p.id : p.id + ' OUT', at: time })
+    const left = party.filter(living)
+    if (left.length <= 1) startHunt(left[0], time)
+  }
+
+  function hit(p, q, kind, x, y, time) {
+    if (time < q.safe) return
+    const w = weapons[kind]
+    q.hp = Math.max(0, q.hp - w.damage)
+    q.safe = time + 460
+    q.hit = time
+    q.vx = x * w.force
+    // A boot sends the opponent tumbling downhill, even when kicked from below.
+    q.vy = kind === 'kick' ? w.force * (0.83 + 0.35 * y) : (y + 0.3) * w.force
+    message(q, '−' + w.damage + ' HP · ' + p.id, time)
+    events.push({ x: q.x, y: q.y, text: '−' + w.damage, at: time })
+    if (!q.hp) eliminate(q, time, p)
+  }
+
+  function attack(p, kind, time) {
+    const kick = kind === 'kick'
+    const w = weapons[kind]
+    if (time < (kick ? p.kick : p.ready)) return
+    const q = nearest(p, party, w.reach)
+    if (!q) {
+      message(p, 'Move closer to a rival', time)
+      return
+    }
+    const angle = Math.atan2(q.y - p.y, q.x - p.x)
+    const x = Math.cos(angle),
+      y = Math.sin(angle)
+    p.swing = { kind, angle, at: time }
+    if (kick) p.kick = time + w.cooldown
+    else p.ready = time + w.cooldown
+    if (!w.speed) return hit(p, q, kind, x, y, time)
+    shots.push({ owner: p, kind, x: p.x, y: p.y, dx: x, dy: y, remaining: w.reach })
+    if (--p.ammo === 0) {
+      p.weapon = 'snow'
+      p.ammo = 4
+      p.ready = time + 1500
+      message(p, 'Packing snowballs…', time)
+    }
+  }
+
+  function fly(dt, time) {
+    for (let i = shots.length - 1; i >= 0 && !survivor && !game.result; i--) {
+      const s = shots[i]
+      let travel = Math.min(s.remaining, weapons[s.kind].speed * dt)
+      // Substeps keep fast rounds from tunnelling through a moving player.
+      while (travel > 0) {
+        const d = Math.min(travel, 8)
+        s.x += s.dx * d
+        s.y += s.dy * d
+        s.remaining -= d
+        travel -= d
+        const q = party.find((p) => p !== s.owner && available(p) && distance(s, p) < 15)
+        if (q) {
+          hit(s.owner, q, s.kind, s.dx, s.dy, time)
+          s.remaining = 0
+          break
+        }
+      }
+      if (s.remaining <= 0.001) shots.splice(i, 1)
+    }
+  }
+
+  function pickup(p, time) {
+    const box = boxes.find((b) => time >= b.ready && distance(p, b) < 20 && (b.item !== 'hp' || p.hp < maxHP))
+    if (!box) return
+    box.ready = time + 14000
+    if (box.item === 'hp') {
+      const gain = Math.min(3, maxHP - p.hp)
+      p.hp += gain
+      message(p, '+' + gain + ' HP', time)
+    } else {
+      p.weapon = box.item
+      p.ammo = box.item === 'gun' ? 5 : box.item === 'snow' ? 10 : 0
+      message(p, { axe: 'Axe equipped', gun: 'Gun · 5 rounds', snow: '10 snowballs' }[box.item], time)
+    }
+    events.push({ x: box.x, y: box.y, text: box.item.toUpperCase(), at: time })
+  }
+
+  function bot(p, time) {
+    const target = nearest(p, party, Infinity)
+    if (onHill(p)) p.pursuing = true
+    const goal = target && (p.pursuing || distance(p, target) < 190) ? target : summit
+    const length = Math.max(1, distance(p, goal))
+    p.dx = (goal.x - p.x) / length
+    p.dy = (goal.y - p.y) / length
+    if (time >= (p.think ?? now + 2800) && target) {
+      p.think = time + 1750
+      attack(p, distance(p, target) < 40 && p.weapon !== 'axe' ? 'kick' : p.weapon, time)
+    }
+  }
+
+  function search(p, time) {
+    if (hasKey) {
+      if (distance(p, door) > 38) return message(p, 'Go up to the cabin door', time)
+      p.won = true
+      return finish()
+    }
+    const i = cacheAt(p)
+    if (i < 0) return message(p, 'Stand by a gold gift', time)
+    searched.add(i)
+    hasKey = i === keyIndex
+    message(p, hasKey ? 'Key found!' : 'Empty · Try another', time)
+  }
+
   const game = {
     result: null,
     tick(time, dt) {
       if (game.result) return
-      if (time >= until || !party.some(active)) return finish()
-      for (const p of party) {
-        if (!active(p)) continue
-        if (!p.player.online) {
-          p.dx = p.dy = p.vx = p.vy = 0
-          p.offlineSince ??= time
-          // Do not strand the key item on a lost connection.
-          if (time - p.offlineSince > 4000) drop(p)
-        } else {
-          p.offlineSince = null
-          move(p, clamp(dt, 0, 0.07), time)
-        }
+      if (time >= until) {
+        if (survivor) return finish()
+        // Break a standoff by summit control, then health and proximity.
+        const ranked = party
+          .filter(available)
+          .sort((a, b) => b.hold - a.hold || b.hp - a.hp || distance(a, summit) - distance(b, summit))
+        for (const p of party) if (p !== ranked[0]) p.hp = 0
+        return startHunt(ranked[0], time)
       }
+      dt = clamp(dt, 0, 0.1)
+      while (events.length && time - events[0].at > 950) events.shift()
+      if (survivor) {
+        if (survivor.player.online) move(survivor, dt)
+        return
+      }
+      for (const p of party) {
+        if (!living(p)) continue
+        if (!p.player.online) {
+          p.offline ??= time
+          p.dx = p.dy = 0
+          if (time - p.offline >= 6000) eliminate(p, time)
+        } else {
+          p.offline = null
+          if (p.player.bot) bot(p, time)
+          if (survivor || game.result) return
+          move(p, dt)
+          pickup(p, time)
+          if (distance(p, summit) > radius(time)) {
+            p.cold ??= time + 1000
+            if (time >= p.cold) {
+              p.cold = time + 1000
+              p.hit = time
+              if (--p.hp === 0) eliminate(p, time)
+            }
+          } else p.cold = null
+        }
+        if (survivor || game.result) return
+      }
+      fly(dt, time)
+      if (survivor || game.result) return
+      const rulers = party.filter((p) => available(p) && onHill(p))
+      if (rulers.length === 1) rulers[0].hold = Math.min(30, rulers[0].hold + dt)
     },
     input(id, msg, time) {
       const p = party.find((q) => q.id === id)
-      if (!p || !active(p) || game.result || time >= until || !p.player.online) return
-      if (msg.type === 'move') {
-        if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return
-        const norm = Math.max(1, Math.hypot(msg.x, msg.y))
-        p.dx = msg.x / norm
-        p.dy = msg.y / norm
+      if (!p || !available(p) || p.player.bot || game.result || time >= until) return
+      if (msg.type === 'move' && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+        const length = Math.max(1, Math.hypot(msg.x, msg.y))
+        p.dx = msg.x / length
+        p.dy = msg.y / length
       }
       if (msg.type !== 'act') return
-      if (msg.action === 'primary') act(p, time)
-      if (msg.action === 'secondary') p.bag = !p.bag
-      if (msg.action === 'arm' && p.bag && p.axe) {
-        p.armed = !p.armed
-        p.bag = false
-        message(p, p.armed ? 'Armed · HIT a nearby rival' : 'Axe stowed', time)
-      }
+      if (msg.action === 'primary') {
+        if (survivor) search(p, time)
+        else attack(p, p.weapon, time)
+      } else if (msg.action === 'secondary' && !survivor) attack(p, 'kick', time)
     },
     advance: finish,
     view(id, time) {
-      if (id === null) {
-        const found = boxes.some((q) => q.star && q.opened)
+      if (id === null)
         return {
           until,
-          boarding,
-          found,
-          bank: haul(),
-          opened: boxes.flatMap((q, i) => (q.opened ? [i] : [])),
-          drops: packs.map((q) => [Math.round(q.x), Math.round(q.y)]),
-          runners: party.map((p) => {
-            const item = active(p) && p.player.online ? choice(p, time).item : null
-            return {
-              id: p.id,
-              x: Math.round(p.x),
-              y: Math.round(p.y),
-              hp: p.hp,
-              boarded: p.boarded,
-              safe: time < p.protectedUntil,
-              swing: p.hitAt > 0 && time < p.hitAt + 400,
-              moving: Math.hypot(p.vx, p.vy) > 4,
-              focus: item ? [Math.round(item.x), Math.round(item.y)] : undefined,
-            }
-          }),
+          radius: survivor ? null : radius(time),
+          survivor: survivor?.id,
+          hasKey,
+          searched: [...searched],
+          boxes: survivor ? [] : boxes.map((b) => (time >= b.ready ? b.item : null)),
+          shots: shots.map((s) => ({
+            x: Math.round(s.x),
+            y: Math.round(s.y),
+            kind: s.kind,
+            angle: Math.atan2(s.dy, s.dx),
+          })),
+          events: events.map((e) => ({ ...e, age: time - e.at })),
+          runners: party.map((p) => ({
+            id: p.id,
+            bot: p.player.bot ? p.player : undefined,
+            x: Math.round(p.x),
+            y: Math.round(p.y),
+            hp: p.hp,
+            safe: time - p.hit < 340 && !!p.hit,
+            moving: !!(p.dx || p.dy),
+            swing: time - p.swing?.at < 240 ? p.swing : undefined,
+            weapon: p.weapon,
+            holding: available(p) && onHill(p),
+            hold: Math.floor(p.hold),
+            points: points(p),
+            cold: !!p.cold && !survivor,
+          })),
+        }
+      const p = party.find((q) => q.id === id)
+      if (!p || !living(p)) return { until, out: true, points: p ? points(p) : 0 }
+      const common = { until, hp: p.hp, points: points(p) }
+      if (survivor) {
+        const near = hasKey ? distance(p, door) <= 38 : cacheAt(p) >= 0
+        const hint = hasKey
+          ? 'Climb back to the door'
+          : distance(p, caches[keyIndex]) < 115
+            ? 'Getting warm!'
+            : 'Look for gold gifts'
+        return {
+          ...common,
+          cue: hasKey ? 'Unlock the cabin' : 'Find the hidden key',
+          hasKey,
+          primary: hasKey ? 'ENTER' : 'OPEN',
+          feedback: near ? 'In reach!' : time < p.noteUntil ? p.note : hint,
         }
       }
-      const p = party.find((q) => q.id === id)
-      if (!p) return { until, spectating: true }
-      if (!active(p))
-        return {
-          until,
-          boarded: p.boarded,
-          out: !p.hp,
-          dropped: p.dropped,
-          bank: haul(),
-          count: aboard().length,
-        }
-      const { verb, target, item } = choice(p, time)
-      const cue = boarding
-        ? 'Board the sleigh now!'
-        : p.star
-          ? 'Take the star to the sleigh'
-          : packs.some((q) => q.star)
-            ? 'Find the star in a green pack'
-            : boxes.some((q) => q.star && q.opened)
-              ? 'Find loot. Wait for boarding'
-              : 'Find the star in a gold gift'
-      const hint =
-        verb === 'BOARD'
-          ? 'Tap BOARD to escape'
-          : item
-            ? verb === 'TAKE'
-              ? 'Take dropped loot'
-              : 'Gift in reach!'
-            : target
-              ? 'In range · ' + target.id
-              : p.armed
-                ? 'Axe armed'
-                : p.axe
-                  ? 'BAG to arm your axe'
-                  : 'Move close to a gift'
+      const w = weapons[p.weapon]
+      const target = nearest(p, party, w.reach)
       return {
-        until,
-        hp: p.hp,
-        coins: p.coins,
-        star: p.star,
-        axe: p.axe,
-        armed: p.armed,
-        bag: p.bag,
-        primary: verb,
-        cue,
-        feedback: time < p.noteUntil && !item && verb !== 'BOARD' ? p.note : hint,
+        ...common,
+        weapon: p.weapon,
+        ammo: p.ammo,
+        primary: w.verb,
+        secondary: 'KICK',
+        cooling: time < p.ready,
+        kicking: time < p.kick,
+        cue: p.cold ? 'Freezing! Go uphill' : onHill(p) ? 'Hold the summit' : 'Take the summit',
+        feedback: time < p.noteUntil ? p.note : target ? 'Target · ' + target.id : 'Run over gifts to equip',
       }
     },
   }

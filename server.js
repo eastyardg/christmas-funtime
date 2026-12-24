@@ -7,12 +7,13 @@ import { WebSocketServer, WebSocket } from 'ws'
 import QRCode from 'qrcode'
 import { Room } from './room.js'
 
-const privateTest = process.argv.includes('--tailscale')
+const winterTest = process.argv.includes('--winter')
+const privateTest = winterTest || process.argv.includes('--tailscale')
 if (privateTest && (process.env.BIND || process.env.PUBLIC_URL || process.env.HOST_KEY)) {
   throw new Error('Unset BIND, PUBLIC_URL and HOST_KEY for local TV hosting over Tailscale.')
 }
 const room = new Room()
-const port = Number(process.env.PORT || 2412)
+const port = Number(process.env.PORT || (winterTest ? 2413 : 2412))
 const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1']
 const adapters = Object.entries(process.env.PUBLIC_URL ? {} : networkInterfaces()).flatMap(([name, addrs]) =>
   addrs.filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, ip: a.address })),
@@ -30,10 +31,22 @@ function tailnetAddress() {
   }
   return active
 }
+function privateOrigin() {
+  const config = JSON.parse(execFileSync('tailscale', ['serve','status','--json'], {encoding:'utf8',timeout:5000}))
+  for (const route of [config,...Object.values(config.Foreground || {})]) {
+    for (const [host, web] of Object.entries(route.Web || {})) {
+      if (web.Handlers?.['/']?.Proxy === 'http://127.0.0.1:' + port &&
+          route.TCP?.[host.split(':').at(-1)]?.HTTPS && !route.AllowFunnel?.[host]) {
+        return 'https://' + host
+      }
+    }
+  }
+  throw new Error('Start private Tailscale Serve for 127.0.0.1:' + port + ' first.')
+}
 const address = privateTest
   ? tailnetAddress()
   : adapters.find((a) => /^wl/.test(a.name)) || adapters.find((a) => /^en|^eth/.test(a.name)) || adapters[0]
-const origin = process.env.PUBLIC_URL
+const origin = winterTest ? privateOrigin() : process.env.PUBLIC_URL
   ? new URL(process.env.PUBLIC_URL).origin
   : 'http://' + (address?.ip || 'localhost') + ':' + port
 const joinURL = origin + '/play'
@@ -44,6 +57,7 @@ const types = {
   css: 'text/css',
   js: 'text/javascript',
   png: 'image/png',
+  mp3: 'audio/mpeg',
   woff2: 'font/woff2',
   svg: 'image/svg+xml',
 }
@@ -54,7 +68,9 @@ async function serve(req, res) {
     if (['/', '/tv', '/play'].includes(path)) path = '/index.html'
     const type = types[path.split('.').pop()]
     if (!type || !/^\/[\w./-]+$/.test(path) || path.includes('..')) throw Error()
-    const content = path === '/qr.svg' ? qr : await readFile(new URL('./public' + path, import.meta.url))
+    const module = ['/winter/three.module.js','/winter/three.core.js'].includes(path)
+    const file = module ? './node_modules/three/build/' + path.split('/').pop() : './public' + path
+    const content = path === '/qr.svg' ? qr : await readFile(new URL(file, import.meta.url))
     res.writeHead(200, {
       'Content-Type': type,
       'Cache-Control': 'no-cache',
@@ -69,7 +85,7 @@ async function serve(req, res) {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
 function upgrade(req, socket, head) {
   const allowed = [
-    process.env.PUBLIC_URL && origin,
+    origin,
     'http://' + req.headers.host,
     'https://' + req.headers.host,
   ]
@@ -111,6 +127,7 @@ wss.on('connection', (ws, req) => {
             (!privateTest || local.includes(req.socket.localAddress)) &&
             local.includes(req.socket.remoteAddress) &&
             !req.headers['x-forwarded-for'] &&
+            !req.headers['tailscale-user-login'] &&
             /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host))
         send(ws, { type: 'welcome', joinURL, host: ws.host })
       } else {
@@ -174,7 +191,7 @@ setInterval(() => {
   }
 }, 5000)
 // Both listeners share one room. Private tests never fall back to a wildcard bind.
-const bindings = privateTest ? ['127.0.0.1', address.ip] : [process.env.BIND || '0.0.0.0']
+const bindings = winterTest ? ['127.0.0.1'] : privateTest ? ['127.0.0.1', address.ip] : [process.env.BIND || '0.0.0.0']
 await Promise.all(
   bindings.map(
     (host) =>

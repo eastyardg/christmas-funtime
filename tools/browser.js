@@ -24,7 +24,7 @@ try {
     }),
   ])
   console.log(String(info))
-  browser = await chromium.launch()
+  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
   const page = async (width, height, touch = false) => {
     const p = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch })
     p.setDefaultTimeout(6000)
@@ -103,7 +103,7 @@ try {
   const launch = async () => {
     await next()
     await tv.waitForSelector('.brief')
-    if ((await tv.locator('.brief h1').textContent()) === 'The Star Heist') await shot(tv, 'brief')
+    if ((await tv.locator('.brief h1').textContent()) === 'Summit Showdown') await shot(tv, 'brief')
     await next()
     await tv.waitForSelector('#world')
   }
@@ -116,9 +116,7 @@ try {
   const flipped = await phone.locator('.stick').boundingBox()
   assert.ok(flipped.x > 160)
   await phone.tap('.swap')
-  await phone.tap('.alt-pad')
-  await phone.waitForSelector('.raid-bag')
-  await phone.tap('.alt-pad')
+  assert.equal(await phone.locator('.alt-pad').textContent(), 'KICK')
   const session = await phone.context().newCDPSession(phone)
   const stick = await phone.locator('.stick').boundingBox()
   const btn = await phone.locator('.alt-pad').boundingBox()
@@ -130,7 +128,7 @@ try {
   const point = { x: stick.x + stick.width * 0.85, y: stick.y + stick.height * 0.5, id: 1 }
   await touch([point])
   await touch([point, { x: btn.x + btn.width * 0.5, y: btn.y + btn.height * 0.5, id: 2 }])
-  await phone.waitForSelector('.raid-bag')
+  await phone.waitForSelector('.alt-pad.held')
   await phone.waitForTimeout(400)
   await touch([])
   await phone.setViewportSize({ width: 844, height: 390 })
@@ -186,6 +184,14 @@ try {
   await tv.click('[data-host=reset]')
   await tv.waitForSelector('.roster')
   assert.equal(await tv.locator('.seat').count(), 9)
+  await tv.click('[data-host=cup]')
+  await tv.click('[data-host=bob]')
+  await next()
+  await tv.waitForSelector('.bob-broadcast[data-camera="bob-3d"]', { timeout: 15000 })
+  await phone.waitForSelector('.riding [data-camera="bob-3d"]')
+  await shot(tv, 'bobsleigh')
+  await next()
+  await tv.waitForSelector('.results')
   assert.deepEqual(errors, [])
   console.log('Full game passed with two touchscreen browsers and seven socket players')
 } finally {

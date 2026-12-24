@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server.js",
     "tailscale": "node server.js --tailscale",
+    "winter": "node server.js --winter",
     "test": "node --test --test-isolation=none test/*.test.js",
     "test:browser": "node tools/browser.js",
     "art": "node source/export.js"
@@ -16,6 +17,7 @@
   "dependencies": {
     "@fontsource/pixelify-sans": "^5.3.1",
     "qrcode": "^1.5.4",
+    "three": "^0.180.0",
     "ws": "^8.23.4"
   },
   "devDependencies": {

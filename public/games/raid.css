@@ -17,22 +17,21 @@
 .raid-summary {
   color: var(--gold);
   line-height: 1.15;
-  font-size: clamp(18px, 5.5vw, 25px);
+  font-size: clamp(16px, min(5vw, 4.5dvh), 24px);
   text-align: center;
 }
 .raid-vitals {
   color: var(--red);
   font-family: sans-serif;
 }
-.raid-bag {
-  margin-top: 6px;
-  font-size: 18px;
-  color: white;
+.pads .cooling {
+  filter: grayscale(0.8) brightness(0.65);
 }
-.raid-bag .action {
-  font-size: 20px;
-  padding: 0 20px;
-  min-height: 48px;
+.controls:has(.raid-summary) .main-pad {
+  font-size: calc(var(--pad) * 0.19);
+}
+.controls:has(.raid-summary) .alt-pad {
+  font-size: calc(var(--pad) * 0.13);
 }
 .raid-done {
   text-align: center;

@@ -3,9 +3,13 @@ import { create as raid } from './games/raid.js'
 import { create as quiz } from './games/quiz.js'
 import { create as cards } from './games/cards.js'
 import { create as chorus } from './games/chorus.js'
+import { create as scooter } from './games/winter/scooter.js'
+import { create as jump } from './games/winter/jump.js'
+import { create as bob } from './games/winter/bob.js'
 
-const games = { raid, quiz, cards, chorus }
-const order = Object.keys(games)
+const games = { raid, quiz, cards, chorus, scooter, jump, bob }
+const party = ['raid', 'quiz', 'cards', 'chorus']
+const winter = ['scooter', 'jump', 'bob']
 const colors = [
   '#ff6068',
   '#86ff47',
@@ -32,6 +36,7 @@ export class Room {
   lastMove = new Map()
   ready = new Set()
   points = {}
+  order = party
 
   join(raw, token) {
     const existing = this.sessions.get(token)
@@ -83,10 +88,17 @@ export class Room {
   }
 
   host(action, now, id) {
-    if (action === 'remove' && this.phase === 'lobby') {
+    const canStartCup = this.phase === 'lobby' ||
+      (this.phase === 'results' && ['cards','chorus'].includes(this.game))
+    if (canStartCup && (action === 'winter' || winter.includes(action)) && this.players.some(p=>p.online)) {
+      this.order = action === 'winter' ? winter : [action]
+      this.game = this.order[0]
+      this.change('brief')
+    } else if (action === 'remove' && this.phase === 'lobby') {
       this.remove(this.players.find((p) => p.id === id))
     } else if (action === 'reset' && this.phase !== 'lobby') {
       this.change('lobby')
+      this.order = party
       this.game = this.engine = null
       this.points = {}
       for (const p of this.players) {
@@ -103,10 +115,10 @@ export class Room {
         if (!this.players.some((p) => p.online)) return
         this.change('countdown')
         this.until = now + 3000
-      } else if (this.phase === 'results' && this.game === 'chorus') {
+      } else if (this.phase === 'results' && this.game === this.order.at(-1)) {
         this.change('final')
       } else if ((this.phase === 'lobby' || this.phase === 'results') && this.players.some((p) => p.online)) {
-        this.game = order[order.indexOf(this.game) + 1]
+        this.game = this.order[this.order.indexOf(this.game) + 1]
         this.change('brief')
       }
     }
@@ -117,7 +129,7 @@ export class Room {
     if (this.phase === 'results' && msg.action === 'ready') this.ready.add(p.id)
     if (!this.engine || !this.participants.includes(p)) return
     // A buffered tap from an earlier prompt cannot post to a new one.
-    if (msg.type === 'act' && msg.until !== undefined && msg.until !== this.engine.view(p.id, now).until)
+    if ((msg.type === 'act' || winter.includes(this.game)) && msg.until !== undefined && msg.until !== this.engine.view(p.id, now).until)
       return
     if (msg.type === 'move') {
       if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return
@@ -160,6 +172,7 @@ export class Room {
     const active = !this.engine || !p || this.participants.includes(p)
     return {
       phase,
+      order: this.order,
       round,
       game,
       players,

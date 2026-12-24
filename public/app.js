@@ -6,13 +6,15 @@ import * as quiz from './games/quiz.js'
 import * as cards from './games/cards.js'
 import * as chorus from './games/chorus.js'
 
-const games = { raid, quiz, cards, chorus }
+import * as winter from './winter/index.js'
+const games = { raid, quiz, cards, chorus, scooter:winter, jump:winter, bob:winter }
 const scenes = {
+  ...winter.scenes,
   raid: [
-    'The Star Heist',
-    'Open gold gifts to find Santa’s star. Bring it to the green sleigh.',
-    'Red gifts hide coins and axes. Open BAG to arm an axe. Two hits knock someone out and drop their loot.',
-    'Everyone who boards splits the haul.',
+    'Summit Showdown',
+    'Be the last one standing. Find the hidden key and unlock the cabin.',
+    'Run over gifts for health or weapons. Attack the nearest rival or kick them downhill. Stay inside the storm ring.',
+    '5 pts/sec alone on top · 40 per KO · 350 for the cabin',
     'parcel-tall',
   ],
   quiz: [
@@ -108,6 +110,7 @@ function open() {
   }
   socket.onclose = (e) => {
     stopStick()
+    winter.pause()
     clearInterval(heartbeat)
     if (e.code === 4001) return network('Playing in another tab.')
     if (e.code === 4002) {
@@ -177,12 +180,12 @@ function lobby(s, changed) {
       )
       .join('') || '<div class="waiting"><i></i> Waiting for players</div>'
   $('.lobby footer').innerHTML = s.players.length
-    ? `<span>${count(s)} / 12 connected</span>` + (count(s) ? command('next', 'START GAME ' + chevrons) : '')
+    ? `<span>${count(s)} / 12 connected</span>` + (count(s) ? (s.order ? command('cup','WINTER CUP','outline') : '') + command('next', 'START GAME ' + chevrons) : '')
     : ''
 }
 function briefing(s) {
   const [name, goal, how, reward, img] = scenes[s.game]
-  return `<div class="brief"><aside>${Object.keys(scenes)
+  return `<div class="brief"><aside>${(s.order || ['raid','quiz','cards','chorus'])
     .map(
       (g, i) => `<div class="${s.game === g ? 'current' : ''}"><small>0${i + 1}</small> ${nameOf(g)}</div>`,
     )
@@ -192,6 +195,7 @@ function briefing(s) {
     ${count(s) ? command('next', 'LET’S PLAY ' + chevrons) : 'Waiting for players'}</section></div>`
 }
 function scores(s) {
+  s.order ??= ['raid','quiz','cards','chorus']
   const final = s.phase === 'final',
     list = sorted(s)
   const podium = list.slice(0, 3)
@@ -216,9 +220,9 @@ function scores(s) {
       ? command('next', 'BONUS · SNOW CHORUS') + command('finish', 'FINISH', 'outline')
       : command(
           'next',
-          s.game === 'chorus'
+          s.game === s.order.at(-1)
             ? 'WINNER CEREMONY'
-            : 'NEXT · ' + nameOf(Object.keys(scenes)[Object.keys(scenes).indexOf(s.game) + 1]).toUpperCase(),
+            : 'NEXT · ' + nameOf(s.order[s.order.indexOf(s.game) + 1]).toUpperCase(),
         )
   const confetti = Array.from(
     { length: 60 },
@@ -229,30 +233,41 @@ function scores(s) {
     <div><small>${final ? 'CHRISTMAS FUNTIME' : nameOf(s.game).toUpperCase()}</small>
     <h1>${final ? (list[0].score === list[1]?.score ? 'Shared victory!' : 'Champion!') : 'Standings'}</h1>
     <div class="podium">${blocks}</div></div><div class="rank-list">${rows}</div>
-    <footer>${final ? '' : s.ready.length + ' / ' + count(s) + ' ready'}${next}</footer></div>`
+    <footer>${final ? '' : s.ready.length + ' / ' + count(s) + ' ready'}${next}${!final && ['cards','chorus'].includes(s.game) ? command('cup','WINTER CUP','outline') : ''}</footer></div>`
 }
 function display(s) {
   const changed = screenKey !== s.round
   screenKey = s.round
-  if (changed) resize()
+  if (changed) {
+    $('#world')?.broadcast?.dispose()
+    if (s.game === 'bob') winter.loadBobsleigh()
+    resize()
+    document.querySelector('.winter-menu')?.remove()
+  }
   if (s.phase === 'lobby') return lobby(s, changed)
   if (s.phase === 'playing') {
     if (changed)
       stage.innerHTML =
         frame +
         `<header class="hud"><b>${nameOf(s.game)}</b><span></span>
-      ${command('next', s.game === 'raid' ? 'END RAID' : 'SKIP TIMER', 'skip')}</header>
+      ${command('next', s.game === 'raid' ? 'END FIGHT' : 'SKIP TIMER', 'skip')}</header>
       <div id="world"></div><div class="scoreline"></div>`
     const timer = $('.hud span')
     if (timer.dataset.time !== String(s.data.until)) timer.dataset.time = s.data.until
     const strip = $('.scoreline')
-    const key = s.players.map((p) => p.online).join()
+    const scores = s.players.map((p) => {
+      if (!p.online) return 'OFF'
+      if (s.game !== 'raid') return p.score
+      const runner = s.data.runners.find((q) => p.id === q.id)
+      return runner?.hp ? runner.points : 'OUT'
+    })
+    const key = scores.join()
     if (strip.dataset.online !== key) {
       strip.dataset.online = key
       strip.innerHTML = s.players
         .map(
-          (p) =>
-            `<div class="${p.online ? '' : 'offline'}">${badge(p)}<span>${esc(p.name)}</span>${p.online ? p.score : 'OFF'}</div>`,
+          (p, i) =>
+            `<div class="${p.online ? '' : 'offline'}">${badge(p)}<span>${esc(p.name)}</span>${scores[i]}</div>`,
         )
         .join('')
     }
@@ -279,6 +294,9 @@ function mobile(s) {
       <span>${esc(p.name)}</span><small>Online</small></header><div id="device"></div>`
   }
   const root = $('#device')
+  if (games[s.game] === winter && !s.watching && ['brief','countdown','playing'].includes(s.phase))
+    return winter.phone(root,s,transmit)
+  winter.stop()
   if (s.phase === 'playing' && !s.watching) return games[s.game].phone(root, s)
   let body
   if (s.phase === 'lobby')
@@ -300,18 +318,19 @@ document.addEventListener('click', (e) => {
   const { kick, host: action } = b.dataset
   if (kick && confirm('Remove ' + kick + ' from this lobby?'))
     transmit({ type: 'host', action: 'remove', id: kick })
+  if(action==='cup')return winter.menu()
   if (action) {
     if (
       state.phase === 'playing' &&
       state.game === 'raid' &&
-      !confirm('End the raid and score those aboard now?')
+      !confirm('End the fight and keep points earned so far?')
     )
       return
     transmit({ type: 'host', action })
   }
 })
 document.addEventListener('keydown', (e) => {
-  if (!host || !state || e.repeat || e.target.closest('button')) return
+  if (!host || !state || e.repeat || e.target.closest('button') || $('.winter-menu')) return
   unlock()
   if (e.key === 'Enter' && ['lobby', 'brief', 'results'].includes(state.phase))
     transmit({ type: 'host', action: 'next' })
