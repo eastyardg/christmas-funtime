@@ -173,7 +173,7 @@ export function venue(scene) {
     const text = String(i + 1).padStart(2, '0')
     marker(scene, start, radius > 0 ? text + '  »' : '«  ' + text, -Math.sign(radius))
   })
-  marker(scene, course.length, 'FINISH', 0)
+  marker(scene, course.length, 'MAALI', 0)
   return (camera, m) => {
     sky.position.copy(camera.position)
     sky.position.y += 72

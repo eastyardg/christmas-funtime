@@ -627,3 +627,50 @@
     font-size: 4vw;
   }
 }
+
+.racing .winter-pads button {
+  width: 26%;
+  background: #051d37c9;
+  color: var(--ice);
+}
+.racing .winter-pads .winter-act {
+  order: 1;
+  width: 36%;
+  margin-left: auto;
+  font-size: clamp(20px, 5vw, 29px);
+  color: var(--lime);
+  border-color: var(--lime);
+  background: #0c362ed9;
+}
+.racing .winter-pads button.pressed {
+  background: var(--ice);
+  color: #051d37;
+}
+.racing .winter-pads .winter-act.pressed {
+  background: var(--lime);
+  color: #08251d;
+  box-shadow: 0 0 16px #91ff4680;
+}
+.racing.tilting .winter-pads button[aria-label] {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  .racing .winter-pads button {
+    width: 15%;
+  }
+  .racing .winter-pads .winter-act {
+    width: 23%;
+  }
+  .racing .winter-gauge {
+    width: 30%;
+    bottom: 4%;
+  }
+}
+
+.race-speed {
+  margin: 4px auto;
+  width: 145px;
+  height: 6px;
+  background: linear-gradient(90deg, var(--ice), var(--lime) 74%, var(--gold)) left / var(--speed) 100%
+    no-repeat #496279;
+}

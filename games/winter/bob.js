@@ -59,7 +59,13 @@ function ahead(a, b) {
 export function create(players, now) {
   const until = now + timeout
   const count = players.length <= 3 ? players.length : players.length < 6 ? 2 : 3
-  const teams = ['Red', 'Gold', 'Mint'].slice(0, count).map(sled)
+  const teams = ['Puna', 'Kulta', 'Minttu'].slice(0, count).map(sled)
+  // All riders in a sled see the same physics sample as the TV.
+  const samples = new Map()
+  function sample(team) {
+    if (!samples.has(team)) samples.set(team, telemetry(team))
+    return samples.get(team)
+  }
   const seats = new Map()
   players.forEach((player, index) => {
     const team = teams[Math.floor((index * count) / players.length)]
@@ -70,6 +76,7 @@ export function create(players, now) {
   let ceremony = null,
     steps = 0
   const game = {
+    until,
     result: null,
     input(id, msg) {
       const seat = seats.get(id)
@@ -79,6 +86,7 @@ export function create(players, now) {
     tick(time) {
       if (game.result) return
       const target = Math.floor((Math.min(time, until) - now) / 1000 / config.step + 1e-7)
+      if (target > steps) samples.clear()
       while (steps < target) {
         ++steps
         for (const team of teams) drive(team, steps * config.step)
@@ -100,28 +108,30 @@ export function create(players, now) {
     view(id) {
       if (id !== null) {
         const team = seats.get(id)?.team
-        if (!team) return { until, waiting: true, cue: 'Watch the race', feedback: '', action: '' }
+        if (!team) return { until, waiting: true, cue: 'Seuraa kisaa', feedback: '', action: '' }
         const done = team.finish !== null
         const instruction = team.recovering
-          ? 'Recovering'
+          ? 'Tasataan'
           : team.scrape
-            ? 'Wall scrape!'
-            : ['Lean left', 'Level out', 'Lean right'][team.cue + 1]
+            ? 'Seinäosuma!'
+            : ['Kallista vasemmalle', 'Suorista', 'Kallista oikealle'][team.cue + 1]
         return {
           until,
           waiting: done,
           action: '',
-          sled: telemetry(team),
+          sled: sample(team),
           audio,
-          cue: team.name + ' · ' + (done ? 'Finished!' : instruction),
+          cue: team.name + ' · ' + (done ? 'Maalissa!' : instruction),
           feedback:
             '#' +
             team.rank +
             ' · ' +
-            (done ? team.finish.toFixed(2) + 's' : Math.round(team.speed * 3.6) + ' km/h') +
+            (done
+              ? team.finish.toFixed(2).replace('.', ',') + ' s'
+              : Math.round(team.speed * 3.6) + ' km/h') +
             ' · ' +
             team.hits +
-            ' boosts',
+            ' vauhtinuolta',
         }
       }
       return {
@@ -134,7 +144,7 @@ export function create(players, now) {
           const limit = section(f, team.u).end - config.halfGauge
           return {
             name: team.name,
-            sled: telemetry(team),
+            sled: sample(team),
             ids: team.crew.map((r) => r.player.id),
             metres: +Math.min(team.metres, length).toFixed(2),
             speed: Math.round(team.speed * 3.6),

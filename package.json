@@ -8,6 +8,8 @@
   },
   "scripts": {
     "start": "node server.js",
+    "wifi": "node server.js --wifi",
+    "wifi:https": "node server.js --wifi --https",
     "tailscale": "node server.js --tailscale",
     "winter": "node server.js --winter",
     "test": "node --test --test-isolation=none test/*.test.js",

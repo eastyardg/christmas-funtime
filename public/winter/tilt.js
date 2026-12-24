@@ -1,3 +1,5 @@
+import { motionPermission } from './motion.js'
+
 export function createTilt(onValue, onStatus) {
   const DEG = Math.PI / 180;
   const RAD = 180 / Math.PI;
@@ -93,29 +95,13 @@ export function createTilt(onValue, onStatus) {
   }
 
   async function start(gen) {
-    if (typeof window === "undefined" || !window.DeviceOrientationEvent) {
-      if (gen === generation) setStatus("unavailable");
-      return false;
+    setStatus('waiting')
+    const result = await motionPermission()
+    if (gen !== generation) return false
+    if (result !== 'granted') {
+      setStatus(result)
+      return false
     }
-
-    setStatus("waiting");
-    const DOE = window.DeviceOrientationEvent;
-
-    if (typeof DOE.requestPermission === "function") {
-      let result;
-      try {
-        result = await DOE.requestPermission();
-      } catch (_) {
-        result = "denied";
-      }
-      if (gen !== generation) return false;
-      if (result !== "granted") {
-        setStatus("denied");
-        return false;
-      }
-    }
-
-    if (gen !== generation) return false;
 
     listening = true;
     pendingCal = true;

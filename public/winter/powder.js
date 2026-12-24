@@ -1,4 +1,5 @@
 import * as T from './three.module.js'
+import { cruise } from './trail.js'
 
 // One small, softly feathered sprite for all of the drifting snow.
 function powderTexture() {
@@ -49,10 +50,13 @@ function plume(scene, count, size, map) {
     position: new T.Vector3(),
     velocity: new T.Vector3(),
   }))
-  return function update(sled, dt, steering, boosting, reset) {
+  return function update(sled, dt, course, reset) {
+    const { speed, boosting, slip, powder, impact } = course
+    const loose = Math.min(1, powder + 0.45 * Math.abs(slip) + impact)
+    material.size = size * (map ? 0.7 + 0.45 * loose : 0.65 + 1.6 * loose)
     sled.getWorldPosition(origin)
     sled.getWorldQuaternion(rotation)
-    const intensity = 1 + Math.abs(steering) * 0.23 + (boosting ? 0.38 : 0)
+    const intensity = 0.48 + loose * 0.8 + impact * 0.85 + (boosting ? 0.15 : 0)
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i]
       const lifetime = p.fromSki ? 0.21 : 0.17
@@ -65,10 +69,10 @@ function plume(scene, count, size, map) {
           .applyQuaternion(rotation)
           .add(origin)
         p.velocity
-          .set(p.side * p.spread * intensity - steering * 2, p.height * intensity, boosting ? 8 : 5)
+          .set(p.side * p.spread * intensity - slip * 4, p.height * intensity, boosting ? 8 : 5)
           .applyQuaternion(rotation)
         // Backdate births so fast devices and slow devices get the same spacing.
-        p.position.add(offset.set(0, 0, p.age * lifetime * (boosting ? 185 : 148)).applyQuaternion(rotation))
+        p.position.add(offset.set(0, 0, p.age * lifetime * speed * cruise).applyQuaternion(rotation))
       }
       const f = p.age
       offset.copy(p.velocity).multiplyScalar(f)
@@ -76,7 +80,13 @@ function plume(scene, count, size, map) {
       offset.add(p.position)
       positions.setXYZ(i, offset.x, offset.y, offset.z)
       const opacity = (1 - f * f) * (p.fromSki ? 0.49 : 0.57)
-      colors.setXYZW(i, 0.86 + 0.14 * f, 0.95, 1, map ? opacity : 1 - f)
+      colors.setXYZW(
+        i,
+        0.86 + 0.14 * f,
+        0.95,
+        1,
+        (map ? opacity : 1 - f) * Math.min(1, speed * 3 + impact) * (0.28 + 0.72 * loose),
+      )
     }
     positions.needsUpdate = colors.needsUpdate = true
   }

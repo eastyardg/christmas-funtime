@@ -1,6 +1,20 @@
 export const frame = '<div aria-hidden="true" class="frame"><i></i><i></i><i></i><i></i></div>'
-export const title =
-  '<div class="logo" role="img" aria-label="Christmas Funtime"><img src="/assets/ui/title-top.png" alt=""><img src="/assets/ui/title-bottom.png" alt=""></div>'
+export const title = `<div class="logo" role="img" aria-label="Joulukarkelot">
+  <svg viewBox="0 0 677 84" aria-hidden="true" fill="white">
+    <path d="M0 0H120V65L100 84H18L0 66V43H32V58H87V24H0Z
+      M137 18L155 0H248L266 18V66L248 84H155L137 66Z M171 25V59H232V25Z
+      M282 0H316V58H374V0H408V66L390 84H300L282 66Z
+      M425 0H459V58H531V84H425Z M542 0H576V58H634V0H668V66L650 84H560L542 66Z" fill-rule="evenodd"/>
+  </svg>
+  <svg viewBox="0 0 677 88" aria-hidden="true" fill="none" stroke="#85fa34" stroke-width="4">
+    <path d="M3 3H23V32L49 3H73L39 42L74 85H48L23 53V85H3Z
+      M80 85L108 3H135L163 85H141L135 68H107L101 85Z M113 50H129L121 24Z
+      M172 3H231L246 18V42L232 55L250 85H226L210 56H193V85H172Z M193 22V38H225V22Z
+      M262 3H282V32L308 3H332L298 42L333 85H307L282 53V85H262Z
+      M343 3H409V21H364V34H401V52H364V67H409V85H343Z
+      M422 3H443V66H485V85H422Z M496 18L511 3H560L575 18V70L560 85H511L496 70Z
+      M517 22V66H554V22Z M585 3H663V22H635V85H613V22H585Z"/>
+  </svg></div>`
 export const chevrons = '<i aria-hidden="true" class="chevrons"></i>'
 export function tree() {
   const asset = (name, x, y, w, h) =>

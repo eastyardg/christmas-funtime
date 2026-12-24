@@ -2,7 +2,7 @@ import { esc } from '../ui.js'
 import { pending, board, screen, question, locked, reveal } from './social.js'
 
 const label = (i) => String(i + 1).padStart(2, '0')
-const votes = (n) => (n === 1 ? '1 vote' : n + ' votes')
+const votes = (n) => (n === 1 ? '1 ääni' : n + ' ääntä')
 
 export function tv(root, s) {
   const { data, players } = s
@@ -17,7 +17,7 @@ export function tv(root, s) {
         <b>${label(i)}</b>
         ${
           showing
-            ? `<span>${votes(entry.votes)}${entry.mutual ? ' · Pair!' : ''}</span>
+            ? `<span>${votes(entry.votes)}${entry.mutual ? ' · Pari!' : ''}</span>
           <strong>+${entry.points}</strong>`
             : ''
         }
@@ -26,44 +26,44 @@ export function tv(root, s) {
       ${
         showing
           ? `<div class="mail-author" style="color:${player?.color ?? 'var(--gold)'}">
-        ${player ? esc(player.id + ' ' + player.name) : 'Post Elf'}</div>`
+        ${player ? esc(player.id + ' ' + player.name) : 'Postitonttu'}</div>`
           : ''
       }
     </div>`
   })
-  const title = showing ? 'MAIL OPENED' : 'VOTE FOR THE FUNNIEST REPLY'
+  const title = showing ? 'POSTI AVATTU' : 'ÄÄNESTÄ HAUSKINTA'
   const hint = showing
-    ? '80 per vote  ·  40 extra for voting for each other'
-    : votes(data.count) + ' in  ·  Pick a number on your phone'
+    ? 'Äänestä 80 p · Keskinäisestä äänestä 40 lisäpistettä'
+    : votes(data.count) + ' · Valitse numero puhelimella'
   board(root, data, title, tiles, hint)
 }
 
 export function phone(root, { data }) {
   let body
   if (data.phase === 'reveal') {
-    body = reveal(data, votes(data.votes) + (data.mutual ? ' · Pair bonus +40' : ''))
+    body = reveal(data, votes(data.votes) + (data.mutual ? ' · Paribonus +40' : ''))
   } else if (data.phase === 'play') {
     body = data.reply
-      ? locked('Reply delivered', data.reply)
+      ? locked('Vastaus lähetetty', data.reply)
       : `
       ${question(data)}
-      <p>Tap one reply to send it</p>
+      <p>Lähetä vastaus napauttamalla</p>
       <div class="mail-hand">
         ${data.hand?.map((text, i) => `<button data-act="play" data-value="${i}">${esc(text)}</button>`).join('') ?? ''}
       </div>`
   } else if (data.voted >= 0) {
-    body = locked('Vote sent · ' + label(data.voted), data.entries[data.voted])
+    body = locked('Ääni annettu · ' + label(data.voted), data.entries[data.voted])
   } else if (data.entries?.length === 1 && data.mine === 0) {
-    body = locked('Yours is the only reply')
+    body = locked('Vain sinä vastasit')
   } else {
-    body = `${question(data)}<p>Vote for a number on the TV</p>
+    body = `${question(data)}<p>Äänestä valitsemalla numero</p>
       <div class="mail-votes">
         ${
           data.entries
             ?.map(
               (text, i) => `<button class="action" data-act="vote" data-value="${i}"
           aria-label="${esc(label(i) + ' ' + text)}" ${i === data.mine ? 'disabled' : ''}>
-          ${label(i)}${i === data.mine ? '<small>Yours</small>' : ''}
+          ${label(i)}${i === data.mine ? '<small>Oma</small>' : ''}
         </button>`,
             )
             .join('') ?? ''

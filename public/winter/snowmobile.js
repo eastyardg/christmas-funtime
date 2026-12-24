@@ -94,19 +94,6 @@ function chassis({ box, rod, shell }) {
     rod([s * 1.75, 1, 0], [s * 1.75, 1, 6.85], 0.13, metal)
     // Twin skis with raised tips, grab loops and A-arms.
     const x = s * 3.65
-    shell(
-      [
-        [-10.6, 1.28, 1.53, 0.39],
-        [-10, 0.64, 0.92, 0.72],
-        [-8, 0.05, 0.38, 0.78],
-        [-2.25, 0.04, 0.37, 0.76],
-        [-1.85, 0.22, 0.46, 0.54],
-      ],
-      rubber,
-      x,
-    )
-    rod([x, 1.4, -10.5], [x, 1.9, -9.6], 0.11, charcoal)
-    rod([x, 1.9, -9.6], [x, 0.32, -8], 0.11, charcoal)
     rod([x, 0.32, -5.7], [x, 1.5, -5.35], 0.29, metal)
     for (const z of [-6.9, -3.3]) rod([s * 1.6, 1.78, z], [x, 1.25, -5.4], 0.15, charcoal)
     rod([s * 2.35, 3.1, -4.8], [x, 1.2, -5.3], 0.24, 0xff9a27)
@@ -216,10 +203,36 @@ function rider(color) {
   })
 }
 
+function ski() {
+  const mesh = assembly(({ shell, rod }) => {
+    shell(
+      [
+        [-10.6, 1.28, 1.53, 0.39],
+        [-10, 0.64, 0.92, 0.72],
+        [-8, 0.05, 0.38, 0.78],
+        [-2.25, 0.04, 0.37, 0.76],
+        [-1.85, 0.22, 0.46, 0.54],
+      ],
+      rubber,
+      0,
+    )
+    rod([0, 1.4, -10.5], [0, 1.9, -9.6], 0.11, charcoal)
+    rod([0, 1.9, -9.6], [0, 0.32, -8], 0.11, charcoal)
+  })
+  mesh.position.z = 5.5
+  return mesh
+}
+
 export function snowmobile(color) {
   const sled = new T.Group()
   const pilot = rider(color)
-  sled.add(assembly(chassis), pilot)
+  const skis = [-1, 1].map((side) => {
+    const pivot = new T.Group()
+    pivot.position.set(side * 3.65, 0, -5.5)
+    pivot.add(ski())
+    return pivot
+  })
+  sled.add(assembly(chassis), pilot, ...skis)
   const shadow = new T.Mesh(
     new T.CircleGeometry(1, 18),
     new T.MeshBasicMaterial({
@@ -233,5 +246,5 @@ export function snowmobile(color) {
   shadow.rotation.x = -Math.PI / 2
   shadow.position.y = 0.08
   sled.add(shadow)
-  return { sled, pilot }
+  return { sled, pilot, skis }
 }

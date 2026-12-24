@@ -4,6 +4,7 @@ import { frame, position, section } from './track.js'
 import { venue } from './venue.js'
 import { sledModel, spray } from './model.js'
 import { cameraController, modes } from './camera.js'
+import { renderScale } from '../resolution.js'
 
 // Each split-screen camera keeps its own motion history. All crews share
 // one WebGL context, one copy of the venue, and one animation loop.
@@ -48,6 +49,7 @@ export function rideCamera(canvas, initial) {
   const background = venue(scene)
   let latest = tv ? initial : [initial]
   const views = latest.map((s) => crewView(scene, s))
+  const resolution = renderScale()
   renderer.setScissorTest(true)
   let mode = 0,
     received = 0,
@@ -65,8 +67,9 @@ export function rideCamera(canvas, initial) {
     previous = now
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
     if (!aspect) return
-    const width = tv ? 1320 : Math.min(960, Math.round(540 * aspect))
-    const height = tv ? 498 : Math.min(540, Math.round(960 / aspect))
+    const scale = resolution(dt)
+    const width = Math.round(scale * (tv ? 1320 : Math.min(960, 540 * aspect)))
+    const height = Math.round(scale * (tv ? 498 : Math.min(540, 960 / aspect)))
     if (canvas.width !== width || canvas.height !== height) renderer.setSize(width, height, false)
     const lead = Math.min(0.07, Math.max(0, now - received) / 1000)
     const span = width / views.length

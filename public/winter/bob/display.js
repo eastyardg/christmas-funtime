@@ -4,14 +4,14 @@ function details(s) {
   const one = (value) => value.toFixed(1)
   return [
     Math.round(1 / s.step) + ' Hz   ' + one(s.speed * 3.6) + ' km/h    ' + Math.round(s.metres) + ' m',
-    'Grade ' + one(100 * Math.tan(s.grade)) + '%   Bank ' + one(s.bank * radians) + '°',
-    'Curvature ' + s.curvature.toFixed(4) + ' /m',
-    'Front L/R ' + s.loads[0] + ' / ' + s.loads[1] + ' N',
-    'Rear  L/R ' + s.loads[2] + ' / ' + s.loads[3] + ' N',
-    'Slip ' + one(s.slip) + ' m/s   CG ' + one(s.cg * 100) + ' cm',
-    'Roll ' + one(s.roll * radians) + '°   Side ' + one(s.lateral) + ' m/s²',
+    'Jyrkkyys ' + one(100 * Math.tan(s.grade)) + '%   Kallistus ' + one(s.bank * radians) + '°',
+    'Kaarevuus ' + s.curvature.toFixed(4) + ' /m',
+    'Edessä V/O ' + s.loads[0] + ' / ' + s.loads[1] + ' N',
+    'Takana V/O ' + s.loads[2] + ' / ' + s.loads[3] + ' N',
+    'Luisto ' + one(s.slip) + ' m/s   CG ' + one(s.cg * 100) + ' cm',
+    'Kierto ' + one(s.roll * radians) + '°   Sivu ' + one(s.lateral) + ' m/s²',
     'ω R/P/Y ' + s.angular.map(one).join(' ') + ' rad/s',
-    'Impact ' + s.impact + ' N·s   Lift ' + one(s.lift) + ' m',
+    'Isku ' + s.impact + ' N·s   Nousu ' + one(s.lift) + ' m',
   ].join('\n')
 }
 
@@ -30,7 +30,7 @@ export function sledDisplay(root) {
     update(s) {
       const percent = Math.round(s.balance * 100)
       balance.style.color = percent > 55 ? '#aafdd9' : percent > 30 ? '#ffde69' : '#ff8480'
-      balance.textContent = (s.boost ? 'BOOST   ' : '') + 'Balance ' + percent + '%'
+      balance.textContent = (s.boost ? 'VAUHTI   ' : '') + 'Tasapaino' + percent + '%'
       if (!debug.hidden) debug.textContent = details(s)
     },
     dispose() {

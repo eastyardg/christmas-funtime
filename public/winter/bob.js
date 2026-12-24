@@ -4,9 +4,9 @@ import { course, padRadius, padSpacing } from './bob/course.js'
 import { frame, position } from './bob/track.js'
 
 const palettes = {
-  Red: ['#ff686e', '#e3294e', '#801841'],
-  Gold: ['#ffe059', '#ed941a', '#974026'],
-  Mint: ['#59ffcd', '#00bda6', '#006b74'],
+  Puna: ['#ff686e', '#e3294e', '#801841'],
+  Kulta: ['#ffe059', '#ed941a', '#974026'],
+  Minttu: ['#59ffcd', '#00bda6', '#006b74'],
 }
 const chalk = '#faffff'
 const lime = '#9bff41'
@@ -200,25 +200,25 @@ function hud(c, team, members, width, length) {
   if (team.finish !== null) {
     block(c, '#041931eb', mid - 114, 154, 228, 86)
     block(c, color, mid - 114, 154, 228, 4)
-    label(c, '#' + team.rank + '  FINISH', mid, 180, color, 24)
-    label(c, team.finish.toFixed(2) + 's', mid, 212, chalk, 25)
+    label(c, '#' + team.rank + '  MAALI', mid, 180, color, 24)
+    label(c, team.finish.toFixed(2).replace('.', ',') + ' s', mid, 212, chalk, 25)
   }
   block(c, '#051a30', 0, 388, width, 54)
   block(c, color, 0, 439, width, 3)
   if (team.finish !== null) {
-    label(c, team.hits + ' / 9 BOOSTS', mid, 414, lime, 19)
+    label(c, team.hits + ' / 9 NUOLTA', mid, 414, lime, 19)
     return
   }
-  const cue = team.cue < 0 ? '<<  LEFT' : team.cue > 0 ? 'RIGHT  >>' : 'LEVEL'
+  const cue = team.cue < 0 ? '<<  VASEN' : team.cue > 0 ? 'OIKEA  >>' : 'SUORAAN'
   label(c, cue, mid, 404, team.cue ? '#ffe669' : chalk, 22)
   label(c, team.speed + ' km/h', mid - 12, 426, chalk, 16, 'right')
   const status = team.recovering
-    ? 'RECOVERY'
+    ? 'TASAUS'
     : team.scrape
-      ? 'WALL!'
+      ? 'SEINÄ!'
       : team.boost
-        ? 'BOOST!'
-        : Math.round(team.balance * 100) + '% steady'
+        ? 'VAUHTIA!'
+        : Math.round(team.balance * 100) + '% vakaa'
   label(c, status, mid + 12, 426, team.scrape ? '#ff737b' : lime, 16, 'left')
 }
 
@@ -257,7 +257,7 @@ export function draw(c, data, players) {
     if (team.sled) {
       const contact = track(c, team.sled, w)
       sled(c, team, members, contact)
-    } else label(c, 'Restart the game server', w / 2, 220, chalk, 17)
+    } else label(c, 'Käynnistä palvelin uudelleen', w / 2, 220, chalk, 17)
     c.restore()
   })
   drawOverlay(c, data, players)

@@ -114,6 +114,15 @@
   font-weight: bold;
   font-size: 56px;
 }
+.q-caption span,
+.q-options span,
+.q-verdict b {
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.q-options span {
+  max-width: 100%;
+}
 .q-caption b,
 .q-options b {
   display: grid;
@@ -235,6 +244,9 @@
   justify-content: space-between;
   font-size: clamp(18px, 5.4vw, 26px);
 }
+.q-phone .q-progress i {
+  width: 0.43em;
+}
 .q-phone h2 {
   margin: auto;
   font-size: clamp(23px, 6vw, 32px);
@@ -329,5 +341,115 @@
   }
   .q-verdict p {
     margin-top: 12px;
+  }
+}
+
+/* Kuvavihjeet kuuluvat napautuskysymyksiin. Kulmakentän mitat eivät muutu. */
+.q-picture {
+  width: 100%;
+  display: block;
+  border-radius: 0.6em;
+  outline: 2px solid #ffffff36;
+  outline-offset: -2px;
+}
+.q-illustrated {
+  grid-template-columns: 980px 1fr;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 16px 36px;
+}
+.q-illustrated .q-picture {
+  grid-row: 1 / -1;
+  align-self: center;
+}
+.q-photo {
+  object-fit: contain;
+  background: #080b0c;
+}
+.q-illustrated .q-photo {
+  height: 610px;
+}
+.q-illustrated .q-caption {
+  font-size: 47px;
+  padding-inline: 25px;
+  gap: 24px;
+}
+.q-illustrated .q-caption b {
+  width: 85px;
+  height: 85px;
+  font-size: 65px;
+}
+.q-tv:has(.q-illustrated) .q-hint {
+  font-size: 30px;
+}
+.q-phone .q-reason {
+  color: var(--ice);
+  text-wrap: balance;
+  margin-top: 20px;
+}
+.q-phone.q-visual {
+  gap: clamp(6px, 1.6dvh, 18px);
+  padding-block: 4px;
+}
+.q-visual h2 {
+  font-size: clamp(18px, 5.6vw, 29px);
+  margin: 0;
+}
+.q-visual .q-picture {
+  width: min(100%, 50dvh);
+  margin: auto;
+}
+.q-visual .q-photo {
+  width: 100%;
+  height: clamp(150px, 38dvh, 340px);
+}
+.q-visual .q-options {
+  flex: 0 1 auto;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.q-visual .q-options button {
+  min-height: clamp(58px, 10dvh, 104px);
+  font-size: clamp(15px, 4.5vw, 23px);
+  padding: 6px 3px;
+  gap: 4px;
+}
+.q-visual .q-options b {
+  font-size: 1.1em;
+}
+.q-visual p {
+  font-size: clamp(15px, 4.5vw, 20px);
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .q-phone.q-visual {
+    display: grid;
+    height: 100%;
+    min-height: 0;
+    grid-template-columns: 46% 1fr;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 16px;
+  }
+  .q-visual .q-info {
+    grid-column: 1 / -1;
+  }
+  .q-visual .q-picture {
+    grid-column: 1;
+    grid-row: 2 / -1;
+    width: min(100%, 104dvh);
+  }
+  .q-visual .q-photo {
+    height: min(57dvh, 100%);
+    min-height: 0;
+  }
+  .q-visual h2 {
+    font-size: clamp(16px, 5dvh, 24px);
+  }
+  .q-visual .q-options button {
+    min-height: 48px;
+    font-size: clamp(14px, 4dvh, 20px);
+    padding-block: 3px;
+  }
+  .q-visual p {
+    font-size: 15px;
   }
 }

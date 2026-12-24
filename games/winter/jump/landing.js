@@ -88,7 +88,9 @@ export function runout(s) {
   s.airSpeed = s.speed - air.wind[0]
   s.drag = 0.5 * air.density * s.airSpeed ** 2 * c.brakeArea
   s.lift = 0
-  const brake = c.brake * (s.crash ? 1.45 : clamp(s.contactTime / 0.55))
+  // Let the skis run under the rider before progressively edging to a stop.
+  const t = clamp((s.contactTime - c.glideTime) / c.brakeRamp)
+  const brake = s.crash ? c.crashBrake : c.brake * t * t * (3 - 2 * t)
   s.speed = Math.max(0, s.speed - dt * (gravity * Math.sin(f.angle) + brake + s.drag / s.mass))
   s.vx = s.speed * Math.cos(f.angle)
   s.vy = s.speed * Math.sin(f.angle)

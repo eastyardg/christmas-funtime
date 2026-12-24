@@ -1,0 +1,37 @@
+# Mikä naurattaa suomalaisessa jouluporukassa?
+
+**Aloita joulupöydän pienistä kiistoista ja saunan kirjoittamattomista säännöistä.** Niissä on jotain yhteistä tunnistettavaa ja juuri sopivasti tilaa erimielisyydelle. Talvisää ja aaton aikataulu sopivat erityisesti kuvavisaan. Säästä porukan omat jutut ja kaksimielisyydet myöhemmäksi, kun tiedät, keiden kanssa pelataan.
+
+Arvio koskee eri-ikäisten ystävien ja sukulaisten peli-iltaa Suomessa. Alla oleva järjestys on ehdotus kokeiltavaksi. Kyselyt mittaavat ihmisten arvostuksia ja tapoja, katselutilastot ohjelmien yleisöä. Yksikään niistä ei mittaa näiden korttien hauskuutta tai sitä, kuinka moni pelaaja keksii saman sanan.
+
+## Aiheiden tärkeysjärjestys
+
+| Sija | Aihe ja tutkimushavainto | Miten käyttäisin pelissä |
+| --- | --- | --- |
+| 1 | **Yhteinen ateria ja vierailu.** [Kantarin ja Nordean kyselyssä](https://www.nordea.com/fi/media/2025-12-10/nordean-tutkimus-tallainen-on-suomalaisten-unelmien-joulu) läheiset kuuluivat 78 prosentin ja perinteiset ruoat 42 prosentin tärkeimpiin joulutoiveisiin. Marraskuussa 2025 vastasi 1 077 iältään 18–79-vuotiasta. | Kuka ottaa viimeisen konvehdin, mihin kaikki rasiat mahtuvat ja mitä viedään tuliaisiksi? Ristiriita vieraskoreuden ja oman makeanhimon välillä toimii ilman sukulaisten tuntemista. |
+| 2 | **Saunan tavat ja mökin pikkuviat.** [Elävän perinnön kuvauksessa](https://wiki.aineetonkulttuuriperinto.fi/wiki/Saunominen) saunatavat ulottuvat arjesta juhlaan. Joulusauna kuului silti vain 21 prosentin tärkeimpiin toiveisiin samassa Kantar-kyselyssä. [Mökkibarometri](https://valtioneuvosto.fi/-/1410837/mokkibarometri-2025-suomalaisten-mokkeilyinto-palannut-koronaa-edeltavaan-aikaan-1) kuvaa muun muassa omistajien kokemuksia mökin varustelusta ja yhteyksistä. | Kokeile löylyvuoroa, puuttuvaa pyyhettä ja mökin ainoaa paikkaa, jossa puhelin kuuluu. Myös kerrostalon saunavuoro tarjoaa tilanteita. Oman mökin omistamista ei tarvitse olettaa. |
+| 3 | **Lumi, loska ja lähtemisen vaikeus.** Lumimaisemaa arvosti joulussa 31 % 18–34-vuotiaista ja 15 % 50–79-vuotiaista Kantar-kyselyssä. [Ilmatieteen laitoksen](https://www.ilmatieteenlaitos.fi/joulunaika) mukaan Helsingin Kaisaniemessä keskimäärin joka kolmas aattoaamu on lumeton. Sodankylän mittaushistoriassa lunta on ollut joka aatto. | Lisää kuvakartta tai jälkipulma. Tee tilaa myös märille sukille, kadonneelle hanskalle ja juuri auratun liittymän lumivallille. |
+| 4 | **Aaton televisio ja yhteiset kellonajat.** [Finnpanelin joulukuun 2025 listalla](https://www.finnpanel.fi/tulokset/tv/kk/ohjika/2025/12/25-44.html) 25–44-vuotiaiden neljänneksi katsotuin lähetys oli Joulurauhan julistus, viides Lumiukko ja kahdeksas Joulupukin kuuma linja. | Kysy, minkä lähetyksen ehtii nähdä ennen ruokailua. Näytä tiedot kuvassa, jotta mukaan pääsee myös pelaaja, jonka kotona TV ei ollut aattona päällä. Tämä ikäryhmä ei edusta kaikkia. |
+| 5 | **Kahvipöytä, tuliaiset ja porukan omat tavat.** [K-ryhmän asiakaskyselyssä](https://www.kesko.fi/media/uutiset-ja-tiedotteet/uutiset/2024/kukat-kynttilat-vai-konvehdit-naita-tuliaisia-suomalaiset-suosivat-jouluna/) joulukukat, juotavat ja syötävät nousivat kärkeen. Lokakuun 2024 aineistossa oli 720 vastaajaa, ja se painotettiin iän ja sukupuolen mukaan. | Hyvä Tonttukuoron aihe. Rajaa kysymys esimerkiksi syötäviin tuliaisiin. Silloin vastausten joukkoon mahtuu useita tuttuja herkkuja ja osumien mahdollisuus kasvaa. |
+| 6 | **Pikkujoulut, työelämä ja kaksimielisyys.** [Ylen haastattelema huumorintutkija Marianna Keisalo](https://yle.fi/a/74-20142656) painottaa, että vitsin vastaanotto riippuu tilanteesta ja siitä, kuka kertoo sen kenelle. | Käytä aikuisten kesken pientä vihjausta. Hyvä kohde on esimerkiksi liian virallinen saunavuorolista tai epäilyttävä tavara. Vältä tehtävää, jossa jonkun pitäisi paljastaa oma intiimi kokemuksensa. |
+
+**Miksi juuri arkinen ristiriita?** [Sami Hedbergin haastattelussa](https://yle.fi/a/3-6825279) toistuvat liioitellut arkihahmot ja paikalliset yksityiskohdat. Se on esiintyjän kokemus. Pelissä kokeilisin henkilöä, jonka kaikki tuntevat ilman nimeä, kuten sitä, joka ilmoittaa lähtevänsä ja keittää vielä kahvit. [Ifin ja YouGovin kyselyssä](https://www.if.fi/tietoa-ifista/uutishuone?id=joulustressi-vaivaa-suomalaisia-suurin-syy-oma-taloustilanne-yksinaisyys-korostuu-yllattaen-nuorissa) joulun kuormitukseen liittyivät myös talous ja yksinäisyys. Vitsin voi kohdistaa ylenpalttiseen paketointiin tai lähtörituaaliin ilman että se osuu pelaajan elämäntilanteeseen.
+
+## Kolme tapaa käyttää samaa aihetta
+
+Nämä ovat uusia kokeiluehdotuksia. Kuvissa mainitut määrät ja ajat ovat keksittyjä pelitietoja.
+
+| Tilanne | Lumivisa, kuvan tulkinta | Tonttukuoro, lyhyt vastaus | Rekiposti, esimerkkipari |
+| --- | --- | --- | --- |
+| Kahvipöytä | Kuvassa on kuusi kahvikuppia ja neljä torttua. ”Kuinka monta torttua puuttuu, jos jokaisen kupin viereen tulee yksi?” Vastaus on kaksi. | ”Mitä makeaa viet jouluna kylään?” | ”Mikä esti vieraita lähtemästä kotiin?” — ”Kolmas kierros lähtökahveja” |
+| Sauna | Kuvassa on saunavuorolista, jossa kaksi varausta menee osittain päällekkäin. ”Keiden saunavuorot menevät päällekkäin?” Näytä neljä nimiparia. | ”Mitä saunasta lähtevä unohtaa pukuhuoneeseen?” | ”Mikä sai taloyhtiön hallituksen koolle?” — ”Kahden hengen pefletti ja yksi varattu saunavuoro” |
+| Talvikeli | Kuvakartalla näkyvät neljän paikan lämpötilat ja lumensyvyydet. ”Missä on pakkasta ja vähiten lunta?” Merkitse pienin lumimäärä suojakelin paikkakunnalle, jotta molemmat tiedot tarvitaan. | ”Mitä tavaraa etsit ensimmäisenä, kun auton lasit ovat jäässä?” | ”Mikä viivästytti pukin lähtöä?” — ”Tuulilasin kokoinen jääraappa” |
+
+**Kuvan toimivuuden testi.** Peitä kuva. Ratkaisun pitäisi kadota. Vaihda kahden kuvassa näkyvän kohteen paikkaa tai arvoa. Oikean vastauksen pitäisi muuttua. Testaa erikseen sohvan perältä ja pieneltä puhelimelta. Käytä tekstiä tai muotoa värin rinnalla ja kuvaile saavutettavassa tekstissä lähtötiedot, jotta pelaaja saa itse päätellä vastauksen.
+
+## Mitä koepelissä kannattaa mitata?
+
+- **Lumivisa.** Pyydä pelaajaa osoittamaan kuvasta ratkaiseva vihje. Jos perusteltuja ratkaisuja on kaksi, korjaa kuvaa tai sanamuotoa. Jos pelaajat ehtivät lukea vain osan vaihtoehdoista, lyhennä niitä ennen vaikeustason muuttamista.
+- **Tonttukuoro.** Kokeile samaa aihetta kahdessa vähintään viiden hengen porukassa. Kirjaa yleisin vastaus ja yksin jääneiden määrä tuomarin yhdistelyjen jälkeen. Jos kaikki vastaavat jatkuvasti samoin, avaa kysymystä. Jos jokainen vastaa eri tavalla, rajaa tilannetta. Yhdistä saman käsitteen taivutusmuodot, murre- ja kielivastineet kuten *vihta* ja *vasta* tai *glögi* ja *glögg*. [Kotuksen mukaan](https://kotus.fi/sana/vasta-ja-vihta/) vihta–vasta-jako ei noudata yksinkertaista itä–länsi-rajaa.
+- **Rekiposti.** Jaa kokeeksi neljä satunnaista vastausta kuhunkin aloitukseen. Kysy pelaajilta, kuinka monta korttia he pelaisivat mielellään. Jos useampi käsi jää kokonaan ilman toimivaa paria, korjaa ensin aloitusta. Koeta vaihtaa henkilöön kohdistuva piikki tunnistettavaan esineeseen tai tapaan. Arvioi äänestystä vähintään kolmella pelaajalla.
+- **Eri yleisöt.** Verratkaa ystäväporukan ja eri-ikäisten sukulaisten suosikkeja erikseen. Jos mukana on suomea toisena kielenä puhuvia, kysy, mikä sana tai paikallisviittaus esti osallistumisen. Yhden illan voittoäänet kertovat kyseisestä porukasta. Niistä ei voi päätellä koko maan suosikkivitsiä.

@@ -1,5 +1,6 @@
 import { clock, serverTime } from '../../ui.js'
 import { orientation } from './orientation.js'
+import { setTilt, tiltEnabled } from '../motion.js'
 import { atGate, flying, descending, playerName, readyBar, resultsHTML } from './hud.js'
 
 let sequence = 0
@@ -22,23 +23,24 @@ export function jumpController(post) {
     const enable = device?.querySelector('.jump-enable')
     if (!enable) return
     const status = motion.mode
+    if (status !== 'touch' && status !== 'waiting') setTilt(status === 'active')
     enable.disabled = status === 'waiting'
     enable.textContent = {
-      touch: 'Enable tilt',
-      active: 'Use touch',
-      waiting: 'Hold steady…',
-      unavailable: 'Retry tilt',
-      denied: 'Retry tilt',
+      touch: 'Kallistus',
+      active: 'Kosketusohjaus',
+      waiting: 'Pidä vakaana…',
+      unavailable: 'Yritä uudelleen',
+      denied: 'Yritä uudelleen',
     }[status]
     device.querySelector('.jump-centre').hidden = status !== 'active'
     device.querySelector('.jump-note').textContent = {
-      active: 'Hold steady as you start. Tilt to balance in flight.',
-      waiting: 'Keep your phone at a comfortable angle.',
-      touch: 'In flight, drag to balance or enable tilt.',
+      active: 'Pidä puhelin vakaana alussa. Tasapainoile kallistamalla.',
+      waiting: 'Pidä puhelinta mukavassa asennossa.',
+      touch: 'Ohjaa ilmassa vetämällä tai kallistamalla.',
       unavailable: window.isSecureContext
-        ? 'No motion data. Drag to balance.'
-        : 'Tilt needs HTTPS. Drag to balance.',
-      denied: 'Tilt denied. Drag to balance.',
+        ? 'Ei liiketietoja. Ohjaa vetämällä.'
+        : 'Kallistus vaatii HTTPS:n. Ohjaa vetämällä.',
+      denied: 'Kallistus estetty. Ohjaa vetämällä.',
     }[status]
   }
   function input() {
@@ -97,20 +99,23 @@ export function jumpController(post) {
   }, 40)
   function setup() {
     root.innerHTML = `<div class="jump-pad">
-      <section class="jump-context"><small></small><h2></h2><p></p></section>
+      <section class="jump-context"><small><span class="jump-turn"></span><span class="jump-start-time" hidden></span></small><h2></h2><p></p></section>
       <section class="jump-action">
-        <button class="jump-hold"><b>HOLD TO START</b><span></span></button>
+        <button class="jump-hold"><b>PIDÄ POHJASSA</b><span></span></button>
         <div class="jump-rail"><i></i></div>
       </section>
       <div class="jump-stick"><i></i><b></b></div>
       <div class="jump-report"></div>
-      <footer><button class="jump-enable">Enable tilt</button><button class="jump-centre">Centre</button><small class="jump-note"></small></footer>
+      <footer><button class="jump-enable">Kallistus</button><button class="jump-centre">Keskitä</button><small class="jump-note"></small></footer>
     </div>`
     device = root.firstElementChild
     const find = (selector) => device.querySelector(selector)
     const hold = find('.jump-hold'),
       stick = find('.jump-stick')
-    find('.jump-enable').onclick = motion.enable
+    find('.jump-enable').onclick = () => {
+      if (motion.mode === 'active') setTilt(false)
+      motion.enable()
+    }
     find('.jump-centre').onclick = motion.centre
     showMode()
     hold.onpointerdown = (e) => {
@@ -165,6 +170,7 @@ export function jumpController(post) {
       root = container
       mode = null
       setup()
+      if (tiltEnabled && motion.mode === 'touch') motion.enable()
     }
     const a = d?.athlete
     const result = d?.ownResult
@@ -187,11 +193,14 @@ export function jumpController(post) {
     const find = (selector) => device.querySelector(selector)
     const title = find('h2'),
       hint = find('p'),
-      tag = find('.jump-context small')
+      tag = find('.jump-turn')
     const report = find('.jump-report'),
       hold = find('.jump-hold')
     if (changed) {
       device.dataset.step = mode
+      const startTime = find('.jump-start-time')
+      startTime.hidden = mode !== 'gate'
+      startTime.innerHTML = mode === 'gate' ? ' · ' + clock(d.until) + ' s aikaa aloittaa' : ''
       find('.jump-action').hidden = !['gate', 'run'].includes(mode)
       find('.jump-stick').hidden = mode !== 'flight'
       find('footer').hidden = !['brief', 'gate', 'watch'].includes(mode)
@@ -206,45 +215,43 @@ export function jumpController(post) {
     }
     const turn =
       d?.results?.length === d?.total && d
-        ? 'Final standings'
+        ? 'Lopputulokset'
         : d
-          ? 'Jump ' + d.turn + ' / ' + d.total
-          : 'Ski jumping'
+          ? 'Hyppy ' + d.turn + ' / ' + d.total
+          : 'Mäkihyppy'
     tag.textContent = turn.toUpperCase()
     if (mode === 'brief' || mode === 'countdown') {
-      title.textContent = 'Hold, then release on green'
-      hint.textContent = 'Watch the TV. Keep your phone steady in flight.'
+      title.textContent = 'Pidä pohjassa, vapauta vihreällä'
+      hint.textContent = 'Katso TV:tä. Pidä puhelin vakaana lennon aikana.'
     } else if (mode === 'watch') {
       const name = playerName(s.players, d.id)
-      title.textContent = d.next === s.me.id ? 'You’re next' : name + ' is jumping'
-      hint.textContent = d.next === s.me.id ? 'Watch ' + name + ' on the TV.' : 'Watch the TV for your turn.'
+      title.textContent = d.next === s.me.id ? 'Olet seuraavana' : name + ' hyppää'
+      hint.textContent = d.next === s.me.id ? 'Seuraa hyppyä TV:stä.' : 'Seuraa vuoroasi TV:stä.'
     } else if (mode === 'result') {
-      title.textContent = result.skipped ? 'Jump skipped' : 'Your jump'
+      title.textContent = result.skipped ? 'Hyppy ohitettu' : 'Hyppysi'
       const rank = d.results.findIndex((r) => r.points === result.points) + 1
       hint.textContent =
-        'Rank #' + rank + (d.id === s.me.id ? '' : ' · ' + playerName(s.players, d.id) + ' is up')
+        'Sija ' + rank + (d.id === s.me.id ? '' : ' · ' + playerName(s.players, d.id) + ' vuorossa')
     } else if (mode === 'gate' || mode === 'run') {
       const ready = mode === 'gate'
       title.textContent = ready
-        ? 'Your turn'
+        ? 'Sinun vuorosi'
         : a.green
-          ? 'Release now!'
+          ? 'Irrota nyt!'
           : d.phase === 'TakeoffExtension'
-            ? 'Takeoff'
-            : 'Release on green'
-      hint.textContent = ready
-        ? 'Hold your phone at a comfortable angle.'
-        : Math.round(a.speed * 3.6) + ' km/h'
+            ? 'Ponnistus'
+            : 'Irrota vihreällä'
+      hint.textContent = ready ? 'Pidä puhelinta mukavassa asennossa.' : Math.round(a.speed * 3.6) + ' km/h'
       hold.querySelector('b').textContent = ready
-        ? 'HOLD TO START'
+        ? 'PIDÄ POHJASSA'
         : a.green
-          ? 'RELEASE'
+          ? 'IRROTA'
           : d.phase === 'TakeoffExtension'
-            ? 'LIFT'
-            : 'HOLD'
+            ? 'HYPPÄÄ'
+            : 'PIDÄ'
       hold.querySelector('span').textContent = ready
-        ? 'Stay tucked until the green zone'
-        : Math.round(a.charge * 100) + '% prepared'
+        ? 'Odota vihreää'
+        : 'Valmius ' + Math.round(a.charge * 100) + ' %'
       find('.jump-rail').hidden = ready
       if (!ready) readyBar(find('.jump-rail'), a)
       hold.classList.toggle('green', !!a.green)
@@ -255,12 +262,12 @@ export function jumpController(post) {
       const stick = find('.jump-stick')
       title.textContent =
         d.phase === 'LandingPreparation'
-          ? 'Centre for landing'
+          ? 'Suorista alastuloon'
           : motion.mode === 'active'
-            ? 'Tilt to balance'
-            : 'Drag to balance'
+            ? 'Ohjaa kallistamalla'
+            : 'Ohjaa vetämällä'
       hint.textContent =
-        'Stability ' + Math.round(a.stability * 100) + '% · Glide ' + Math.round(a.efficiency * 100) + '%'
+        'Vakaus ' + Math.round(a.stability * 100) + '% · Liito ' + Math.round(a.efficiency * 100) + '%'
       stick.querySelector('b').style.cssText =
         'left:' + (50 + pose.x * 41) + '%;top:' + (50 - pose.y * 41) + '%'
       stick.querySelector('i').style.rotate = a.roll + 'rad'
@@ -269,8 +276,8 @@ export function jumpController(post) {
         navigator.vibrate?.([26, 44, 26])
       }
     } else {
-      title.textContent = d.phase === 'Crash' ? 'Fall' : 'Touchdown'
-      hint.textContent = a.distance.toFixed(1) + ' m'
+      title.textContent = d.phase === 'Crash' ? 'Kaatuminen' : 'Alastulo'
+      hint.textContent = a.distance.toFixed(1).replace('.', ',') + ' m'
     }
   }
   return {

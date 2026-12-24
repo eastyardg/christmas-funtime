@@ -15,19 +15,19 @@ function debugText(a, phase) {
   const num = (value) => (Number.isFinite(value) ? value.toFixed(2) : '—')
   const deg = (value) => num((value * 180) / Math.PI) + '°'
   return [
-    phase + '   ' + Math.round(1 / a.dt) + ' Hz   ' + num(a.latency) + ' ms lag',
-    'Speed ' + num(a.speed) + '   Vy ' + num(a.vy) + '   Air ' + num(a.airSpeed) + ' m/s',
-    (a.ground ? 'Contact' : 'Free flight') + '    Release ' + num(a.timing) + ' s',
-    'Extension ' + num(a.extension) + '   Impulse ' + num(a.impulse) + ' N·s',
+    phase + '   ' + Math.round(1 / a.dt) + ' Hz   ' + num(a.latency) + ' ms viive',
+    'Nopeus ' + num(a.speed) + '   Vy ' + num(a.vy) + '   Ilma ' + num(a.airSpeed) + ' m/s',
+    (a.ground ? 'Kosketus' : 'Ilmalento') + '    Irrotus ' + num(a.timing) + ' s',
+    'Ojennus ' + num(a.extension) + '   Impulssi ' + num(a.impulse) + ' N·s',
     'AoA ' + deg(a.alpha) + '   CL ' + num(a.cl) + '   CD ' + num(a.cd),
-    'Lift ' + num(a.lift) + ' N   Drag ' + num(a.drag) + ' N',
-    'L/D ' + num(a.lift / a.drag) + '   Stability ' + num(a.stability),
-    'Pitch ' + deg(a.pitch) + '   Target ' + deg(a.targetPitch),
-    'Roll ' + deg(a.roll) + '   Target ' + deg(a.targetRoll),
+    'Noste ' + num(a.lift) + ' N   Vastus ' + num(a.drag) + ' N',
+    'L/D ' + num(a.lift / a.drag) + '   Vakaus ' + num(a.stability),
+    'Pituuskulma ' + deg(a.pitch) + '   Tavoite ' + deg(a.targetPitch),
+    'Kallistus ' + deg(a.roll) + '   Tavoite ' + deg(a.targetRoll),
     'ω P/R/Y ' + [a.pitchRate, a.rollRate, a.yawRate].map(num).join(' ') + ' rad/s',
-    'Time aloft ' + num(a.flight) + ' s   Impact ' + num(a.impact) + ' m/s',
-    'Predicted X ' + num(a.predicted) + ' m   TTC ' + num(a.timeToContact) + ' s',
-    'Distance ' + num(a.distance) + ' m   Δt ' + (1000 * a.dt).toFixed(3) + ' ms',
+    'Lentoaika ' + num(a.flight) + ' s   Osuma ' + num(a.impact) + ' m/s',
+    'Ennuste X ' + num(a.predicted) + ' m   TTC ' + num(a.timeToContact) + ' s',
+    'Pituus ' + num(a.distance) + ' m   Δt ' + (1000 * a.dt).toFixed(3) + ' ms',
   ].join('\n')
 }
 
@@ -37,17 +37,17 @@ function showResults(data, players) {
   const list = data.results
     .map((r) => {
       const rank = data.results.findIndex((entry) => entry.points === r.points) + 1
-      return `<li class="${r === current ? 'highlight' : ''}"><b>${rank}</b><span>${esc(playerName(players, r.id))}</span><small>${r.skipped ? 'Skipped' : r.metres.toFixed(1) + ' m'}</small><strong>${r.points}</strong></li>`
+      return `<li class="${r === current ? 'highlight' : ''}"><b>${rank}</b><span>${esc(playerName(players, r.id))}</span><small>${r.skipped ? 'Ohitettu' : r.metres.toFixed(1).replace('.', ',') + ' m'}</small><strong>${r.points}</strong></li>`
     })
     .join('')
   return `<div class="jump-card"><section>${resultMessage(current, players)}
-    ${data.next ? '<p>Next up · ' + esc(playerName(players, data.next)) + '</p>' : ''}</section>
-    <div class="jump-standings"><h3>${data.next ? 'Standings' : 'Final standings'}</h3><ol>${list}</ol></div></div>`
+    ${data.next ? '<p>Seuraavana · ' + esc(playerName(players, data.next)) + '</p>' : ''}</section>
+    <div class="jump-standings"><h3>${data.next ? 'Tilanne' : 'Lopputulokset'}</h3><ol>${list}</ol></div></div>`
 }
 
 function television(root) {
   root.innerHTML = `<section class="jump-tv">
-    <canvas aria-label="Ski Jumping" class="winter-tv"></canvas>
+    <canvas aria-label="Mäkihyppy" class="winter-tv"></canvas>
     <div class="jump-caption"><small></small><b></b></div>
     <strong class="jump-speed"></strong>
     <div class="jump-timing"><strong></strong><div class="jump-rail"><i></i></div></div>
@@ -95,23 +95,25 @@ function television(root) {
       const finished = data.phase === 'Results' || data.phase === 'NextPlayer'
       if (finished && results.hidden) results.innerHTML = showResults(data, players)
       results.hidden = !finished
-      if (!debug.hidden) debug.textContent = debugText(a, data.phase)
+      if (!debug.hidden) debug.textContent = debugText(a, data.cue)
       if (finished) return
       const athlete = players.find((p) => p.id === data.id)
-      caption.firstElementChild.textContent = 'JUMP ' + data.turn + ' / ' + data.total
+      caption.firstElementChild.textContent = 'HYPPY ' + data.turn + ' / ' + data.total
       caption.lastElementChild.textContent = athlete.name
       caption.style.borderColor = athlete.color
       speed.textContent =
-        (a.flight ? a.distance.toFixed(1) + ' m  ·  ' : '') + Math.round(a.speed * 3.6) + ' km/h'
+        (a.flight ? a.distance.toFixed(1).replace('.', ',') + ' m  ·  ' : '') +
+        Math.round(a.speed * 3.6) +
+        ' km/h'
       const run = descending(data.phase)
       rail.hidden = !run
       if (run) readyBar(rail, a)
       timing.classList.toggle('green', !!a.green)
-      timing.firstElementChild.textContent = atGate(data.phase) ? 'Hold to start' : data.cue
+      timing.firstElementChild.textContent = atGate(data.phase) ? 'Aloita painamalla' : data.cue
       flight.hidden = !flying(data.phase)
       if (!flight.hidden) {
         flight.firstElementChild.style.rotate = a.roll + 'rad'
-        flight.lastElementChild.textContent = 'Stability ' + Math.round(a.stability * 100) + '%'
+        flight.lastElementChild.textContent = 'Vakaus ' + Math.round(a.stability * 100) + '%'
         flight.classList.toggle('risk', a.stability < 0.5)
       }
     },

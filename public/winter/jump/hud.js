@@ -6,11 +6,11 @@ export const descending = (phase) => phase === 'Inrun' || phase === 'TakeoffExte
 export const playerName = (players, id) => players.find((player) => player.id === id)?.name ?? id
 export function resultsHTML(result) {
   return `<section class="jump-breakdown">
-    <strong>${result.metres.toFixed(1)} m</strong>
-    <div><span>Takeoff<b>${Math.round(result.takeoff)}%</b></span>
-    <span>Flight<b>${Math.round(result.stability)}%</b></span>
-    <span>Landing<b>${result.crash ? 'Fall' : Math.round(result.landing) + '%'}</b></span></div>
-    <em>+${result.points} pts</em></section>`
+    <strong>${result.metres.toFixed(1).replace('.', ',')} m</strong>
+    <div><span>Ponnistus<b>${Math.round(result.takeoff)}%</b></span>
+    <span>Lento<b>${Math.round(result.stability)}%</b></span>
+    <span>Alastulo<b>${result.crash ? 'Kaatuminen' : Math.round(result.landing) + '%'}</b></span></div>
+    <em>+${result.points} p</em></section>`
 }
 export function readyBar(el, a) {
   // Seconds to the lip give both screens a shared final timing cue.

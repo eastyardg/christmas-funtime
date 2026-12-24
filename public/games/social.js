@@ -43,10 +43,10 @@ const number = (i) => String(i).padStart(2, '0')
 export function pending(root, { data, game }) {
   const { count, seats } = data
   const mail = game === 'cards'
-  const label = mail ? 'PICK A PUNCHLINE' : 'THINK ALIKE'
+  const label = mail ? 'VALITSE LOPETUS' : 'AJATTELE KUTEN MUUT'
   const hint = mail
-    ? 'Choose a reply on your phone. The vote is anonymous.'
-    : 'Type what you think the others will say. Keep it short.'
+    ? 'Valitse kortti puhelimella. Vastaukset näytetään nimettöminä.'
+    : 'Arvaa, mitä muut vastaavat. Vastaa lyhyesti.'
   const key = game + data.until
   if (root.firstElementChild?.dataset.post !== key) {
     root.innerHTML = `<div class="post-wait" data-post="${key}">
@@ -59,7 +59,7 @@ export function pending(root, { data, game }) {
     </div>`
   }
   root.querySelectorAll('.post-meter i').forEach((el, i) => el.classList.toggle('filled', i < count))
-  root.querySelector('strong').textContent = count + ' / ' + seats.length + (mail ? ' delivered' : ' in tune')
+  root.querySelector('strong').textContent = count + ' / ' + seats.length + (mail ? ' lähetetty' : ' vastannut')
 }
 
 export function board(root, data, heading, tiles, hint) {
@@ -73,7 +73,7 @@ export function board(root, data, heading, tiles, hint) {
       n
         ? `<div class="post-grid" style="--cols:${cols};--rows:${rows}"
       data-cols="${cols}" data-rows="${rows}">${tiles.join('')}</div>`
-        : '<p class="post-empty">No replies this time</p>'
+        : '<p class="post-empty">Ei vastauksia tällä kertaa</p>'
     }
     <div class="post-hint">${esc(hint)}</div>
   </div>`
@@ -85,7 +85,7 @@ export function screen(root, data, game, body) {
   root.innerHTML = `<div class="post-phone" data-post="${next}">
     <div class="post-time">${stamp(game)} ${number(data.round)} / ${number(data.rounds)}
       ${data.until === null ? '' : `<b>${clock(data.until)}s</b>`}</div>
-    ${data.spectator ? '<h2>Look at the TV</h2>' : body}
+    ${data.spectator ? '<h2>Katso telkkaria</h2>' : body}
   </div>`
 }
 
@@ -97,15 +97,15 @@ export function locked(message, answer) {
   return `<div class="post-locked" role="status">
     <strong>${esc(message)}</strong>
     ${answer ? `<h2>${esc(answer)}</h2>` : ''}
-    <p>Look at the TV</p>
+    <p>Katso telkkaria</p>
   </div>`
 }
 
 export function reveal(data, summary) {
   return `<div class="post-locked" role="status">
     <strong class="post-points">+${data.points}</strong>
-    <h2>${esc(data.reply ?? 'No reply')}</h2>
+    <h2>${esc(data.reply ?? 'Ei vastausta')}</h2>
     ${data.reply ? `<p>${esc(summary)}</p>` : ''}
-    <small>${data.total} points this game</small>
+    <small>${data.total} p tässä pelissä</small>
   </div>`
 }

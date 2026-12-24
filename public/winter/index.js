@@ -6,28 +6,29 @@ import { draw as bob, drawOverlay } from './bob.js'
 import { instrumentView, sledDisplay } from './bob/display.js'
 import { runnerAudio } from './bob/audio.js'
 import { createTilt } from './tilt.js'
-import { send, clock } from '../ui.js'
+import { setTilt, tiltEnabled } from './motion.js'
+import { clock } from '../ui.js'
 
 export const scenes = {
   scooter: [
-    'Snowmobile Rally',
-    'Race two laps. Steer between the green flags to boost.',
-    'Watch your own course on the phone. Lower the left or right edge to steer, or hold the arrows. The TV shows the race from above.',
-    '30 per gate · 50 to finish',
+    'Kelkkaralli',
+    'Aja kolme kierrosta. Pidä KAASU pohjassa ja kevennä ennen mutkaa.',
+    'Ohjaa kallistamalla tai nuolilla. Vihreistä porteista saat lisävauhtia. Varo penkkoja!',
+    'Portista 30 p · Maalista 50 p',
     'parcel-wide',
   ],
   jump: [
-    'Ski Jumping',
-    'Hold to tuck. Release when the marker reaches green.',
-    'Tilt or drag up slightly to glide farther. Centre for landing.',
-    'Distance, takeoff, flight and landing earn points.',
+    'Mäkihyppy',
+    'Pidä painike pohjassa. Vapauta vihreällä.',
+    'Kallista puhelinta tai vedä hieman ylös liitääksesi pidemmälle. Suorista alastuloon.',
+    'Pituus, ponnistus, lento ja alastulo tuovat pisteitä.',
     'star',
   ],
   bob: [
-    'Team Bobsleigh',
-    'Find your crew on the TV. Lean together through the turns.',
-    'Your sled follows the average tilt of its crew. Stay off the walls and ride the lime arrows for extra speed.',
-    'Each crew member earns the team’s points.',
+    'Rattikelkkailu',
+    'Tarkista joukkueesi TV:stä. Kallistukaa yhdessä kaarteisiin.',
+    'Kelkka tottelee joukkueen keskimääräistä kallistusta. Vältä seiniä ja hae lisävauhtia vihreistä nuolista.',
+    'Kaikki joukkueessa saavat samat pisteet.',
     'parcel-tall',
   ],
 }
@@ -94,13 +95,20 @@ let state,
   lean = 0,
   status = 'touch',
   ui
+const directions = new Map()
+const throttle = new Set()
 const tilt = createTilt(
   (value) => {
     lean = value
     gauge()
   },
   (next) => {
+    if (state?.data?.course) {
+      release()
+      steer()
+    }
     status = next
+    if (next !== 'waiting') setTilt(next === 'active')
     updateMode()
   },
 )
@@ -110,29 +118,42 @@ function gauge() {
 function updateMode() {
   if (!ui) return
   ui.enable.textContent = {
-    active: 'Use touch',
-    waiting: 'Connecting…',
-    touch: 'Enable tilt',
-    unavailable: 'Retry tilt',
-    denied: 'Retry tilt',
+    active: 'Kosketusohjaus',
+    waiting: 'Yhdistetään…',
+    touch: 'Kallistus',
+    unavailable: 'Yritä uudelleen',
+    denied: 'Yritä uudelleen',
   }[status]
   ui.enable.disabled = status === 'waiting'
   ui.cal.hidden = status !== 'active'
   ui.note.textContent = {
-    active: 'Tilt to steer',
-    touch: 'Hold the arrows to steer',
-    waiting: 'Hold steady',
-    denied: 'Tilt permission denied · use arrows',
-    unavailable: window.isSecureContext ? 'No motion data · use arrows' : 'Tilt needs HTTPS · use arrows',
+    active: 'Ohjaa kallistamalla',
+    touch: 'Ohjaa nuolilla',
+    waiting: 'Pidä vakaana',
+    denied: 'Liiketunnistus estetty · käytä nuolia',
+    unavailable: window.isSecureContext
+      ? 'Ei liiketietoja · käytä nuolia'
+      : 'Kallistus vaatii HTTPS:n · käytä nuolia',
   }[status]
   ui.box.classList.toggle('tilting', status === 'active')
   gauge()
 }
 function steer() {
-  if (state?.phase === 'playing' && !state.data.waiting && !document.hidden)
-    transmit({ type: 'move', x: touch || lean, y: 0 })
+  if (state?.phase !== 'playing' || state.data.waiting) return
+  const gas = state.data.course && throttle.size ? 1 : 0
+  transmit({ type: 'move', x: document.hidden ? 0 : touch || lean, y: 0, gas: document.hidden ? 0 : gas })
+}
+function refreshInput() {
+  touch = Array.from(directions.values()).at(-1) ?? 0
+  ui.act.classList.toggle('pressed', throttle.size > 0)
+  for (const [i, button] of ui.arrows.entries())
+    button.classList.toggle('pressed', Math.sign(touch) === (i ? 1 : -1))
+  gauge()
+  steer()
 }
 function release() {
+  directions.clear()
+  throttle.clear()
   touch = 0
   ui?.box.querySelectorAll('.pressed').forEach((el) => el.classList.remove('pressed'))
   gauge()
@@ -146,13 +167,17 @@ export function pause() {
   ui?.audio?.suspend()
 }
 function keyboard(e) {
-  if (state?.game !== 'bob' || e.repeat) return
-  const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.code]
-  if (!dir) return
+  if (!ui || e.repeat || (!state?.data?.course && state?.game !== 'bob')) return
+  const dir = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 }[e.code]
+  if (dir) {
+    if (e.type === 'keydown') directions.set(e.code, dir)
+    else directions.delete(e.code)
+  } else if (state.data?.course && ['KeyW', 'ArrowUp'].includes(e.code)) {
+    if (e.type === 'keydown') throttle.add(e.code)
+    else throttle.delete(e.code)
+  } else return
   e.preventDefault()
-  touch = e.type === 'keydown' ? dir : 0
-  steer()
-  gauge()
+  refreshInput()
 }
 window.addEventListener('keydown', keyboard)
 window.addEventListener('keyup', keyboard)
@@ -174,15 +199,15 @@ export function stop() {
 function setup(root) {
   release()
   root.innerHTML = `<div class="winter-device">
-    <div class="winter-status"><h2></h2><p></p></div>
+    <div class="winter-status"><h2></h2><p></p><div class="race-speed" hidden></div></div>
     <div class="winter-view"></div>
     <div class="winter-gauge"><i></i></div>
     <div class="winter-pads">
-      <button aria-label="Lean left">◀</button>
+      <button aria-label="Kallista vasemmalle">◀</button>
       <button class="winter-act action"></button>
-      <button aria-label="Lean right">▶</button>
+      <button aria-label="Kallista oikealle">▶</button>
     </div>
-    <div class="winter-mode"><button></button><button>Centre</button><small></small></div>
+    <div class="winter-mode"><button></button><button>Keskitä</button><small></small></div>
   </div>`
   const find = (s) => root.querySelector(s)
   ui = {
@@ -193,50 +218,49 @@ function setup(root) {
     needle: find('i'),
     view: find('.winter-view'),
     act: find('.winter-act'),
+    arrows: [...root.querySelectorAll('.winter-pads button[aria-label]')],
     cue: find('h2'),
     feedback: find('p'),
+    speed: find('.race-speed'),
   }
   ui.enable.onclick = () => {
+    release()
+    steer()
     if (status === 'active') {
       tilt.stop()
+      setTilt(false)
       status = 'touch'
       lean = 0
       updateMode()
     } else tilt.enable()
   }
   ui.cal.onclick = () => tilt.calibrate()
-  root.querySelectorAll('.winter-pads button[aria-label]').forEach((btn, i) => {
+  for (const [i, btn] of [...ui.arrows, ui.act].entries()) {
+    const gas = btn === ui.act
     const dir = i ? 1 : -1
     btn.onpointerdown = (e) => {
+      if (gas && !state?.data?.course) return
       btn.setPointerCapture(e.pointerId)
-      btn.classList.add('pressed')
-      touch = dir
-      gauge()
-      steer()
+      if (gas) throttle.add(e.pointerId)
+      else directions.set(e.pointerId, dir)
+      refreshInput()
     }
     btn.onpointermove = (e) => {
-      if (state?.game !== 'bob' || !btn.hasPointerCapture(e.pointerId)) return
+      if (state?.game !== 'bob' || !directions.has(e.pointerId)) return
       const rect = btn.getBoundingClientRect()
       const distance = dir < 0 ? rect.right - e.clientX : e.clientX - rect.left
-      touch = dir * Math.max(0, Math.min(1, distance / (rect.width * 0.5)))
+      directions.set(e.pointerId, dir * Math.max(0, Math.min(1, distance / (rect.width * 0.5))))
+      touch = directions.get(e.pointerId)
       gauge()
     }
     btn.onlostpointercapture =
       btn.onpointercancel =
       btn.onpointerup =
-        () => {
-          btn.classList.remove('pressed')
-          if (Math.sign(touch) === dir) {
-            touch = 0
-            gauge()
-            steer()
-          }
+        (e) => {
+          if ((gas ? throttle : directions).delete(e.pointerId)) refreshInput()
         }
-  })
-  ui.act.onpointerdown = () => send('primary')
-  ui.act.onclick = (e) => {
-    if (!e.detail) send('primary')
   }
+  if (tiltEnabled && status === 'touch') tilt.enable()
   updateMode()
   clearInterval(interval)
   interval = setInterval(steer, 50)
@@ -272,8 +296,8 @@ function showBobsleigh(data) {
     const modes = ui.box.querySelector('.winter-mode')
     if (ride.nextView) {
       const button = document.createElement('button')
-      button.textContent = 'Chase'
-      button.setAttribute('aria-label', 'Switch camera')
+      button.textContent = 'Takaa'
+      button.setAttribute('aria-label', 'Vaihda kameraa')
       button.onclick = () => (button.textContent = ride.nextView())
       modes.append(button)
     }
@@ -345,6 +369,7 @@ export function phone(root, s, post) {
       ui.view.replaceChildren(preview)
     }
   }
+  if (s.game === 'scooter' && !s.data?.course && state?.data?.course) release()
   state = s
   transmit = post
   const playing = s.phase === 'playing'
@@ -352,13 +377,18 @@ export function phone(root, s, post) {
     ? s.data
     : {
         cue: scenes[s.game][0],
-        feedback: s.phase === 'countdown' ? 'Get ready' : 'Try steering before the countdown',
+        feedback: s.phase === 'countdown' ? 'Valmistaudu' : 'Kokeile ohjausta ennen lähtöä',
         action: '',
       }
   updateText(ui.cue, d.cue)
   updateText(ui.feedback, d.feedback)
+  if (d.course) {
+    ui.speed.hidden = false
+    ui.speed.style.setProperty('--speed', Math.min(100, d.course.speed * 100) + '%')
+  } else ui.speed.hidden = true
   updateText(ui.act, d.action)
   ui.act.hidden = !d.action
+  ui.box.classList.toggle('racing', !!d.course)
   ui.box.classList.toggle('spectating', !!d.waiting)
   ui.box.classList.toggle('riding', !!d.course || !!d.sled || (s.phase === 'countdown' && !!ride))
   if (d.sled) showBobsleigh(d)

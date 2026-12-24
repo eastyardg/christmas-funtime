@@ -2,14 +2,14 @@ import * as T from '../three.module.js'
 import { course } from './course.js'
 import { frame, position, clamp } from './track.js'
 
-export const modes = ['Chase', 'Pilot', 'Trackside']
+export const modes = ['Takaa', 'Ohjaamo', 'Radanvarsi']
 
 export function cameraController(camera) {
   let roll = 0
   const look = new T.Vector3()
   return (mode, s, distance, u, dt) => {
-    const first = mode === 'Pilot',
-      trackside = mode === 'Trackside'
+    const first = mode === 'Ohjaamo',
+      trackside = mode === 'Radanvarsi'
     const f = frame(course, distance)
     const aim = frame(course, distance + (first ? 14 : trackside ? 1 : 6))
     const speed = clamp(s.speed / 40, 0, 1)

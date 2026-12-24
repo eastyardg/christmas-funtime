@@ -107,6 +107,7 @@ test('neutral flight glides to the K region, loses air-relative energy to drag a
   assert.equal(s.phase, 'GroundContact')
   near(clearance(s), 0, 0.0001)
   const metres = s.distance
+  const touchdownSpeed = s.speed
   near(metres, landing(s.x).distance, 0.001)
   assert.ok(metres >= hill.k && metres < hill.size)
   assert.ok(s.impact > 2 && s.impact < 6)
@@ -114,9 +115,16 @@ test('neutral flight glides to the K region, loses air-relative energy to drag a
   assert.ok(s.compression > 0)
   while (s.phase === 'GroundContact') step(s)
   assert.equal(s.phase, 'Outrun')
+  const result = score('P1', s)
+  while (s.contactTime < 1 && s.phase === 'Outrun') step(s)
+  assert.ok(s.speed > 0.88 * touchdownSpeed && s.speed < touchdownSpeed)
   for (let i = 0; i < 1200 && s.phase === 'Outrun'; i++) step(s)
   assert.equal(s.speed, 0)
+  assert.ok(s.contactTime > 5 && s.contactTime < 6)
+  const runout = landing(s.x).distance - metres
+  assert.ok(runout > 100 && runout < 120)
   assert.equal(s.distance, metres)
+  assert.deepEqual(score('P1', s), result)
   assert.ok(s.x > marker(hill.size) && s.x < hill.end)
 })
 
@@ -228,16 +236,22 @@ test('one jump per player, ranked leaderboard, automatic advance, gate timeout a
   assert.equal(state().id, 'P1')
   assert.equal(state().next, 'P2')
   assert.equal(g.view('P2').waiting, true)
-  g.input('P1', event('press', 0))
-  g.input('P1', event('release', 6200), 6200)
-  g.tick(17000)
+  assert.equal(state().until, 30_000)
+  const startFirst = 25_000
+  g.tick(startFirst)
+  assert.equal(state().phase, 'ReadyAtGate')
+  g.input('P1', event('press', startFirst), startFirst)
+  g.input('P1', event('release', startFirst + 6200), startFirst + 6200)
+  g.tick(startFirst + 17000)
   const first = g.view('P1').ownResult
   assert.ok(first.points > 0)
   assert.equal(state().phase, 'Results')
   g.tick(state().until)
   assert.equal(state().phase, 'NextPlayer')
-  g.tick(state().until)
+  const startSecond = state().until
+  g.tick(startSecond)
   assert.equal(state().turn, 2)
+  assert.equal(state().until, startSecond + 30_000)
   players[1].online = false
   g.tick(state().until)
   assert.ok(g.view('P2').ownResult.skipped)
@@ -262,4 +276,21 @@ test('one jump per player, ranked leaderboard, automatic advance, gate timeout a
   assert.deepEqual(g.result, { P1: first.points, P2: 0, P3: 0, P4: last.points })
   g.advance()
   assert.equal(state().results.length, 4)
+})
+
+test('waiting phones keep a stable view during the inrun and receive their own turn', () => {
+  const g = create(roster(12), 0)
+  g.input('P1', event('press', 0))
+  g.tick(300)
+  const waiting = g.view('P2')
+  assert.equal(waiting.athlete, undefined)
+  const speed = g.view(null).athlete.speed
+  g.tick(5000)
+  assert.deepEqual(g.view('P2'), waiting)
+  assert.ok(g.view('P1').athlete.speed > speed)
+  assert.deepEqual(g.view('P1').athlete, g.view(null).athlete)
+  g.advance()
+  assert.equal(g.view('P2').waiting, false)
+  assert.ok(g.view('P2').athlete)
+  assert.ok(g.view('P1').ownResult)
 })

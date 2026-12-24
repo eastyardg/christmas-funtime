@@ -1,4 +1,5 @@
 import { esc, actor, controller, clock } from '../ui.js'
+import { illustration } from './quiz-pictures.js'
 
 const letters = 'ABCD'
 const number = (n) => String(n).padStart(2, '0')
@@ -12,8 +13,8 @@ function progress(data) {
 }
 
 function status(data) {
-  if (data.reveal) return `<strong>${data.counts[data.correct]} CORRECT</strong>`
-  return `${data.ready} / ${data.online} ${data.arena ? 'IN ZONE' : 'LOCKED'}`
+  if (data.reveal) return `<strong>${data.counts[data.correct]} OIKEIN</strong>`
+  return `${data.ready} / ${data.online} ${data.arena ? 'ALUEELLA' : 'LUKITTU'}`
 }
 
 function answers(data) {
@@ -78,24 +79,25 @@ export function tv(root, { data, players }) {
   const key = data.index + '/' + data.reveal
   const screen = root.firstElementChild
   if (screen?.dataset.quiz !== key) {
-    const mode = data.arena ? 'MOVE TO A CORNER' : 'TAP YOUR ANSWER'
+    const mode = data.arena ? 'SIIRRY KULMAAN' : data.picture ? 'KUVAVIHJE' : 'VALITSE VASTAUS'
     const prompt = data.arena
-      ? 'Stay in your corner until time runs out'
-      : 'Choose once on your phone to lock in'
+      ? 'Pysy kulmassa ajan loppuun asti'
+      : 'Lukitse vastaus napauttamalla puhelimella'
     const reveal = data.reveal && `${letters[data.correct]} · ${esc(data.choices[data.correct])}`
     root.innerHTML = `<div class="q-tv" data-quiz="${key}">
       <div class="q-info">
         ${progress(data)}
-        <strong>${data.reveal ? 'ANSWER REVEAL' : mode}</strong>
+        <strong>${data.reveal ? 'OIKEA VASTAUS' : mode}</strong>
         <div class="q-status"></div>
       </div>
       <h2>${esc(data.prompt)}</h2>
-      <div class="q-board ${data.arena ? 'q-arena' : 'q-tap'}">
+      <div class="q-board ${data.arena ? 'q-arena' : data.picture ? 'q-illustrated' : 'q-tap'}">
+        ${data.picture ? illustration(data.picture) : ''}
         ${answers(data)}
         ${data.arena ? data.actors.map(() => '<div class="q-runner"></div>').join('') : ''}
       </div>
       <div class="q-hint">
-        ${data.reveal ? `<strong>${reveal}</strong> &nbsp; +${data.points} points` : prompt}
+        ${data.reveal ? `<strong>${reveal}</strong> &nbsp; +${data.points} p ${data.explanation ? ' · ' + esc(data.explanation) : ''}` : prompt}
       </div>
     </div>`
   }
@@ -110,9 +112,9 @@ export function phone(root, { data }) {
   const selected = choice === null ? '' : `${letters[choice]} · ${choices[choice]}`
   if (arena && !reveal) {
     controller(root, {
-      cue: 'Steer into a corner',
-      feedback: selected || 'Outside the answer zones',
-      html: `<div class="q-steer">${clock(data.until)}s · Stay until time runs out</div>`,
+      cue: 'Ohjaa kulmaan',
+      feedback: selected || 'Olet vastausalueiden ulkopuolella',
+      html: `<div class="q-steer">${clock(data.until)}s · Pysy paikalla ajan loppuun asti</div>`,
     })
     return
   }
@@ -121,13 +123,15 @@ export function phone(root, { data }) {
     const right = choice === correct
     body = `<div class="q-verdict">
       <strong class="${right ? 'q-success' : ''}">${right ? '+' + data.points : '+0'}</strong>
-      <h2>${right ? 'Correct!' : choice === null ? 'No answer' : 'Missed it!'}</h2>
-      <p>Correct answer</p>
+      <h2>${right ? 'Oikein!' : choice === null ? 'Ei vastausta' : 'Väärin!'}</h2>
+      <p>Oikea vastaus</p>
       <b class="q-${correct}">${letters[correct]} · ${esc(choices[correct])}</b>
-      ${!right && selected ? `<p>You chose ${esc(selected)}</p>` : ''}
+      ${data.explanation ? `<p class="q-reason">${esc(data.explanation)}</p>` : ''}
+      ${!right && selected ? `<p>Valitsit ${esc(selected)}</p>` : ''}
     </div>`
   } else {
     body = `<h2>${esc(data.prompt)}</h2>
+      ${data.picture ? illustration(data.picture) : ''}
       <div class="q-options">
         ${choices
           .map(
@@ -139,9 +143,9 @@ export function phone(root, { data }) {
           )
           .join('')}
       </div>
-      <p aria-live="polite">${choice !== null ? 'Locked in · Look at the TV' : 'Tap once to lock in'}</p>`
+      <p aria-live="polite">${choice !== null ? 'Lukittu · Katso telkkaria' : 'Lukitse napauttamalla'}</p>`
   }
-  root.innerHTML = `<div class="q-phone">
+  root.innerHTML = `<div class="q-phone${data.picture && !reveal ? ' q-visual' : ''}">
     <div class="q-info">${progress(data)}<strong>${clock(data.until)}s</strong></div>
     ${body}
   </div>`

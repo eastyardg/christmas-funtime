@@ -97,9 +97,9 @@ export function controller(root, { cue, feedback, primary, secondary, html = '' 
     stopStick()
     root.innerHTML = `<section class="controls">
       <div class="ctrl-copy"><h2></h2><p></p><div class="ctrl-extra"></div></div>
-      <div class="pads"><div class="stick" aria-label="Joystick"><i></i></div>
+      <div class="pads"><div class="stick" aria-label="Ohjaussauva"><i></i></div>
       <button class="main-pad"></button><button class="alt-pad"></button></div>
-      <button class="swap">⇄ Switch hands</button></section>`
+      <button class="swap">⇄ Vaihda puolta</button></section>`
     stick(root.querySelector('.stick'))
     bindPad(root.querySelector('.main-pad'), 'primary')
     bindPad(root.querySelector('.alt-pad'), 'secondary')

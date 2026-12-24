@@ -6,6 +6,7 @@ import { WebSocket } from 'ws'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
 import jsQR from 'jsqr'
+import { questions } from '../games/questions.js'
 
 const port = process.env.TEST_PORT || 12412
 const url = 'http://127.0.0.1:' + port
@@ -55,6 +56,17 @@ try {
   await mkdir('screenshots', { recursive: true })
   await tv.goto(url + '/tv')
   await tv.waitForSelector('.qr')
+  assert.deepEqual(await tv.locator('.main-options .mode-menu b').allTextContents(), [
+    'Jouluhaaste',
+    'Talviolympialaiset',
+    'Lumivisa',
+    'Yksittäispeli',
+    'Tulostaulu',
+  ])
+  await tv.click('[data-board]')
+  await tv.waitForSelector('.no-scores')
+  await tv.keyboard.press('Escape')
+  await tv.waitForSelector('.qr')
   await phone.goto(url + '/play')
   await phone.waitForSelector('#entry')
   await shot(phone, 'phone')
@@ -81,6 +93,22 @@ try {
   await phone.reload()
   await phone.waitForSelector('.personal')
   assert.equal(await tv.locator('.seat').count(), 2)
+  // Loopback is a secure context. Exercise the permission prompt and
+  // require a real orientation sample before showing that tilt is ready.
+  await phone.evaluate(() => {
+    let attempts = 0
+    DeviceOrientationEvent.requestPermission = async () => (++attempts === 1 ? 'denied' : 'granted')
+  })
+  await phone.tap('#lobby-tilt button')
+  await phone.getByText('Liiketunnistus estetty', { exact: false }).waitFor()
+  await phone.tap('#lobby-tilt button')
+  await phone.evaluate(() =>
+    window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 10, gamma: 0 })),
+  )
+  await phone.waitForSelector('.tilt-track')
+  await phone.tap('#lobby-tilt button')
+  await phone.evaluate(() => delete DeviceOrientationEvent.requestPermission)
+  assert.equal(await phone.textContent('#lobby-tilt button'), 'Ota kallistus käyttöön')
   const bots = []
   for (const name of ['Frost', 'Säde', 'Moss', 'Snow', 'Åke', 'Moss', 'Gingerbread']) {
     const ws = new WebSocket(url.replace('http', 'ws') + '/ws')
@@ -108,8 +136,7 @@ try {
   tv.on('dialog', (d) => d.accept())
   const next = () => tv.click('[data-host="next"]')
   const startDraw = async (skip = false) => {
-    assert.equal(await tv.locator('[data-host=cup]').count(), 0)
-    await next()
+    await tv.click('[data-mode=challenge]')
     await tv.waitForSelector('.game-draw')
     await second.waitForSelector('.game-draw')
     assert.equal(await tv.locator('.draw-reel').count(), 4)
@@ -128,7 +155,7 @@ try {
     await tv.waitForSelector('.brief')
     const game = await tv.locator('.brief h1').textContent()
     console.log('Playing', game)
-    if (game === 'Summit Showdown') await shot(tv, 'brief')
+    if (game === 'Kukkulan kuningas') await shot(tv, 'brief')
     await next()
     await tv.waitForSelector('#world', { state: 'attached', timeout: 30000 })
   }
@@ -153,6 +180,28 @@ try {
     await shot(tv, 'snowmobile')
     await finishSport()
   }
+  await tv.click('[data-single]')
+  await tv.waitForSelector('.game-picker')
+  assert.equal(await tv.locator('[data-game]').count(), 7)
+  await shot(tv, 'single-games')
+  await tv.keyboard.press('ArrowDown')
+  await tv.keyboard.press('Enter')
+  await tv.waitForSelector('.brief')
+  assert.equal(await tv.locator('.brief h1').textContent(), 'Lumivisa')
+  await tv.click('.brief [data-host=reset]')
+  await tv.waitForSelector('.game-picker')
+  await tv.click('[data-game=raid]')
+  await launch()
+  await phone.waitForSelector('.stick')
+  await next()
+  await tv.waitForSelector('.results')
+  await tv.getByRole('button', { name: 'UUDESTAAN' }).click()
+  await tv.waitForSelector('.brief')
+  assert.equal(await tv.locator('.brief h1').textContent(), 'Kukkulan kuningas')
+  await tv.keyboard.press('Escape')
+  await tv.waitForSelector('.game-picker')
+  await tv.keyboard.press('Escape')
+  await tv.waitForSelector('[data-single]')
   await startDraw()
   await launch()
   await phone.waitForSelector('.mail-hand')
@@ -175,22 +224,22 @@ try {
     await p.tap('.choir-write button')
   }
   await next()
-  await phone.getByText('The host is judging').waitFor()
+  await phone.getByText('Pelinvetäjä arvioi vastauksia').waitFor()
   const group = async () => {
     await tv.locator('.judge-tile').first().click()
     await tv.locator('.judge-tile').last().click()
-    await tv.getByRole('button', { name: 'GROUP', exact: true }).click()
-    await tv.locator('.judge-tile').filter({ hasText: 'Group A' }).last().waitFor()
+    await tv.getByRole('button', { name: 'YHDISTÄ', exact: true }).click()
+    await tv.locator('.judge-tile').filter({ hasText: 'Ryhmä A' }).last().waitFor()
   }
   await group()
   await tv.reload()
   await tv.locator('.judge-tile').first().waitFor()
-  assert.equal(await tv.locator('.judge-tile').filter({ hasText: 'Group A' }).count(), 2)
+  assert.equal(await tv.locator('.judge-tile').filter({ hasText: 'Ryhmä A' }).count(), 2)
   await shot(tv, 'judge')
-  await tv.getByRole('button', { name: 'UNDO' }).click()
-  await tv.locator('.judge-tile').filter({ hasText: 'Group A' }).first().waitFor({ state: 'detached' })
+  await tv.getByRole('button', { name: 'KUMOA' }).click()
+  await tv.locator('.judge-tile').filter({ hasText: 'Ryhmä A' }).first().waitFor({ state: 'detached' })
   await group()
-  await tv.getByRole('button', { name: 'SCORE ROUND' }).click()
+  await tv.getByRole('button', { name: 'PISTEYTÄ' }).click()
   await tv.waitForSelector('.choir-tile')
   assert.equal(await tv.locator('.choir-tile').count(), 1)
   await second.getByText('+100', { exact: true }).waitFor()
@@ -208,6 +257,27 @@ try {
   await tv.waitForSelector('.results')
   await race()
   await podium()
+  await tv.click('[data-board]')
+  await tv.waitForSelector('.high-scores tbody tr')
+  assert.equal(await tv.locator('.high-scores tbody tr').count(), 9)
+  await shot(tv, 'scoreboard')
+  await tv.keyboard.press('ArrowRight')
+  await tv.waitForSelector('.no-scores')
+  await tv.click('[data-back]')
+  await tv.click('[data-mode=olympics]')
+  await tv.waitForSelector('.brief')
+  assert.equal(await tv.locator('.brief aside div').count(), 3)
+  assert.equal(await tv.locator('.brief h1').textContent(), 'Kelkkaralli')
+  await tv.keyboard.press('Escape')
+  await tv.waitForSelector('[data-single]')
+  await tv.keyboard.press('ArrowDown')
+  await tv.keyboard.press('ArrowDown')
+  await tv.keyboard.press('Enter')
+  await tv.waitForSelector('.brief')
+  assert.equal(await tv.locator('.brief aside div').count(), 1)
+  assert.equal(await tv.locator('.brief h1').textContent(), 'Lumivisa')
+  await tv.keyboard.press('Escape')
+  await tv.waitForSelector('[data-single]')
   await startDraw(true)
   await launch()
   await phone.waitForSelector('.stick')
@@ -218,7 +288,7 @@ try {
   const flipped = await phone.locator('.stick').boundingBox()
   assert.ok(flipped.x > 160)
   await phone.tap('.swap')
-  assert.equal(await phone.locator('.alt-pad').textContent(), 'KICK')
+  assert.equal(await phone.locator('.alt-pad').textContent(), 'POTKI')
   const session = await phone.context().newCDPSession(phone)
   const stick = await phone.locator('.stick').boundingBox()
   const btn = await phone.locator('.alt-pad').boundingBox()
@@ -238,17 +308,29 @@ try {
   await phone.setViewportSize({ width: 390, height: 844 })
   await next()
   await phone.tap('[data-act=ready]')
-  await tv.getByText('1 / 9 ready', { exact: false }).first().waitFor()
+  await tv.getByText('1 / 9 valmiina', { exact: false }).first().waitFor()
   await launch()
   await phone.tap('[data-act=pick]')
   await shot(tv, 'quiz')
   await shot(phone, 'answers')
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < questions.length * 2; i++) {
+    const q = questions[Math.floor(i / 2)]
+    if (q.picture && i % 2 === 0) {
+      for (const page of [tv, phone]) {
+        const picture = page.getByRole('img', { name: q.picture.alt, exact: true })
+        await picture.waitFor()
+        if (q.picture.file) await picture.evaluate((img) => img.decode())
+        assert.equal(await page.getByText(q.explanation).count(), 0)
+      }
+    }
     if (i === 4) {
       await phone.waitForSelector('.stick')
       await shot(tv, 'arena')
     }
     await next()
+    if (q.picture && i % 2 === 0) {
+      for (const page of [tv, phone]) await page.getByText(q.explanation).first().waitFor()
+    }
     await tv.waitForTimeout(105)
   }
   await tv.waitForSelector('.results')

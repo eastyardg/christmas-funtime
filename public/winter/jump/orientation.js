@@ -1,3 +1,5 @@
+import { motionPermission } from '../motion.js'
+
 const radians = Math.PI / 180
 const sensitivity = { roll: 23, pitch: 19, dead: 1.75, response: 0.068 }
 const screenAngle = () => window.screen.orientation?.angle ?? window.orientation ?? 0
@@ -82,18 +84,13 @@ export function orientation(onMode) {
   }
   async function enable() {
     if (mode === 'active') return stop()
-    if (!window.isSecureContext || !window.DeviceOrientationEvent) return stop('unavailable')
     const generation = ++request
     change('waiting')
-    try {
-      const permission = await window.DeviceOrientationEvent.requestPermission?.()
-      if (request !== generation) return
-      if (permission && permission !== 'granted') return stop('denied')
-      window.addEventListener('deviceorientation', update)
-      deadline = setTimeout(() => stop('unavailable'), 2200)
-    } catch {
-      if (request === generation) stop('denied')
-    }
+    const permission = await motionPermission()
+    if (request !== generation) return
+    if (permission !== 'granted') return stop(permission)
+    window.addEventListener('deviceorientation', update)
+    deadline = setTimeout(() => stop('unavailable'), 2200)
   }
   return {
     value,

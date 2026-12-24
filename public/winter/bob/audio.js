@@ -5,20 +5,20 @@ export function runnerAudio(root) {
   running.preservesPitch = false
   const toggle = document.createElement('button')
   root.append(toggle)
-  toggle.textContent = 'Sound off'
+  toggle.textContent = 'Äänet pois'
   let active = false,
     rubbing = false
   function suspend() {
     active = false
     running.pause()
     scrape.pause()
-    toggle.textContent = 'Sound off'
+    toggle.textContent = 'Äänet pois'
   }
   toggle.onclick = () => {
     if (active) return suspend()
     active = true
     running.play().catch(suspend)
-    toggle.textContent = 'Sound on'
+    toggle.textContent = 'Äänet päällä'
   }
   return {
     update(s) {

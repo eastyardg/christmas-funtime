@@ -10,6 +10,11 @@ import { create as bob } from './games/winter/bob.js'
 const games = { raid, quiz, cards, chorus, scooter, jump, bob }
 const party = ['raid', 'quiz', 'cards', 'chorus']
 const winter = ['scooter', 'jump', 'bob']
+const modes = {
+  challenge: drawGames,
+  olympics: () => [...winter],
+  quiz: () => ['quiz'],
+}
 const colors = [
   '#ff6068',
   '#86ff47',
@@ -47,6 +52,11 @@ export class Room {
   ready = new Set()
   points = {}
   order = []
+  mode = null
+  lastMode = null
+  competitors = new Set()
+  standings = Object.fromEntries(Object.keys(modes).map((mode) => [mode, new Map()]))
+  scoreboard = Object.fromEntries(Object.keys(modes).map((mode) => [mode, []]))
 
   constructor(random = randomInt) {
     this.randomInt = random
@@ -58,15 +68,15 @@ export class Room {
       existing.online = true
       return { player: existing, token }
     }
-    if (typeof raw !== 'string') return { error: 'Join again with your name.' }
+    if (typeof raw !== 'string') return { error: 'Liity uudelleen omalla nimelläsi.' }
     const name = raw
       .normalize()
       .replace(/[\p{C}]/gu, '')
       .replace(/\s+/gu, ' ')
       .trim()
-    if (!name || [...name].length > 16) return { error: 'Enter a name of 1–16 characters.' }
-    if (this.phase !== 'lobby') return { error: 'Game in progress. Join in the next lobby.' }
-    if (this.players.length >= colors.length) return { error: 'All 12 places are taken.' }
+    if (!name || [...name].length > 16) return { error: 'Nimessä on oltava 1–16 merkkiä.' }
+    if (this.phase !== 'lobby') return { error: 'Peli on jo käynnissä. Liity mukaan seuraavassa aulassa.' }
+    if (this.players.length >= colors.length) return { error: 'Kaikki 12 paikkaa ovat täynnä.' }
     const i = colors.findIndex((_, i) => !this.players.some((p) => p.id === 'P' + (i + 1)))
     const player = {
       name,
@@ -101,12 +111,30 @@ export class Room {
     this.ready.clear()
   }
 
-  host(action, now, id) {
+  start(mode, now, game) {
+    if (mode === 'single') {
+      if (typeof game !== 'string' || !Object.hasOwn(games, game)) return
+    } else if (typeof mode !== 'string' || !Object.hasOwn(modes, mode)) return
+    if (!this.players.some((p) => p.online)) return
+    this.mode = mode
+    this.order = mode === 'single' ? [game] : modes[mode](this.randomInt)
+    if (mode === 'challenge') {
+      this.until = now + 7000
+      this.change('draw')
+    } else {
+      this.game = this.order[0]
+      this.change('brief')
+    }
+  }
+
+  host(action, now, id, mode = 'challenge') {
     if (action === 'remove' && this.phase === 'lobby') {
       this.remove(this.players.find((p) => p.id === id))
     } else if (action === 'reset' && this.phase !== 'lobby') {
       this.change('lobby')
       this.order = []
+      this.mode = null
+      this.competitors.clear()
       this.game = this.engine = null
       this.points = {}
       for (const p of this.players) {
@@ -115,10 +143,7 @@ export class Room {
       }
     } else if (action === 'next') {
       if (this.phase === 'lobby') {
-        if (!this.players.some((p) => p.online)) return
-        this.order = drawGames(this.randomInt)
-        this.until = now + 7000
-        this.change('draw')
+        this.start(mode, now, id)
       } else if (this.phase === 'draw') {
         this.game = this.order[0]
         this.change('brief')
@@ -129,6 +154,11 @@ export class Room {
         if (!this.players.some((p) => p.online)) return
         this.change('countdown')
         this.until = now + 3000
+      } else if (this.phase === 'results' && this.mode === 'single') {
+        this.points = {}
+        this.competitors.clear()
+        for (const p of this.players) p.score = 0
+        this.change('brief')
       } else if (this.phase === 'results' && this.game === this.order.at(-1)) {
         this.change('final')
       } else if (this.phase === 'results' && this.players.some((p) => p.online)) {
@@ -146,14 +176,14 @@ export class Room {
     if (
       (msg.type === 'act' || winter.includes(this.game)) &&
       msg.until !== undefined &&
-      msg.until !== this.engine.view(p.id, now).until
+      msg.until !== (this.engine.until ?? this.engine.view(p.id, now).until)
     )
       return
     if (msg.type === 'move') {
       if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return
       const length = Math.max(1, Math.hypot(msg.x, msg.y))
       this.lastMove.set(p.id, now)
-      this.engine.input(p.id, { type: 'move', x: msg.x / length, y: msg.y / length }, now)
+      this.engine.input(p.id, { type: 'move', x: msg.x / length, y: msg.y / length, gas: msg.gas }, now)
     } else if (msg.type === 'act' && typeof msg.action === 'string') {
       this.engine.input(p.id, msg, now)
     }
@@ -169,6 +199,7 @@ export class Room {
     if (this.phase === 'countdown' && now >= this.until) {
       this.participants = this.players.filter((p) => p.online)
       if (!this.participants.length) return this.change('brief')
+      for (const p of this.participants) this.competitors.add(p)
       this.engine = games[this.game](this.participants, now)
       this.change('playing')
     }
@@ -182,8 +213,36 @@ export class Room {
     if (!this.engine?.result) return
     this.points = this.engine.result
     for (const p of this.participants) p.score += this.points[p.id] || 0
+    if (this.mode !== 'single' && this.game === this.order.at(-1)) this.recordScores()
     this.engine = null
     this.change('results')
+  }
+
+  recordScores() {
+    // A seat number or name may be reused. The player object is stable for
+    // the lifetime of a phone's session, including reconnects and replays.
+    const table = this.standings[this.mode]
+    this.lastMode = this.mode
+    const top = Math.max(...Array.from(this.competitors, (p) => p.score))
+    for (const p of this.competitors) {
+      const row = table.get(p) ?? {
+        name: p.name,
+        id: p.id,
+        avatar: p.avatar,
+        color: p.color,
+        best: 0,
+        runs: 0,
+        wins: 0,
+      }
+      row.best = Math.max(row.best, p.score)
+      row.runs++
+      if (this.competitors.size > 1 && top > 0 && p.score === top) row.wins++
+      table.set(p, row)
+    }
+    // Only the completed mode changes. Keep sorting off the 30 Hz view path.
+    this.scoreboard[this.mode] = [...table.values()]
+      .sort((a, b) => b.best - a.best || b.wins - a.wins)
+      .slice(0, 12)
   }
 
   view(p, now) {
@@ -191,6 +250,9 @@ export class Room {
     const active = !this.engine || !p || this.participants.includes(p)
     return {
       phase,
+      mode: this.mode,
+      lastMode: phase === 'lobby' ? this.lastMode : undefined,
+      scoreboard: phase === 'lobby' && !p ? this.scoreboard : undefined,
       order: this.order,
       round,
       game,

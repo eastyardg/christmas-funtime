@@ -62,7 +62,7 @@ test('following steering cues hits nine boosts, finishes ahead, and awards one s
     if (!finishedView && game.view('P1').waiting) finishedView = game.view('P1')
   }
   const [fast, coast, slow] = game.view(null).teams
-  assert.ok(finishedView.cue.includes('Finished'))
+  assert.ok(finishedView.cue.includes('Maalissa'))
   assert.equal(fast.hits, 9)
   assert.ok(fast.finish >= 35 && fast.finish < coast.finish)
   assert.equal(slow.finish, null)

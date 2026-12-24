@@ -1,6 +1,6 @@
 import * as T from '../three.module.js'
 
-const teams = { Red: 0xe32a44, Gold: 0xf9aa14, Mint: 0x00b59e }
+const teams = { Puna: 0xe32a44, Kulta: 0xf9aa14, Minttu: 0x00b59e }
 const navy = 0x071831,
   pearl = 0xfaffff
 

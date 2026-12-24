@@ -150,7 +150,7 @@ for (const social of [false, true]) {
         assert.equal(r.view(null, t).data.counts[q.correct], ps.length)
         next()
       }
-      assert.ok(ps.every((p) => p.score === 1000))
+      assert.ok(ps.every((p) => p.score === questions.length * 100))
     } else {
       begin('cards')
       for (let i = 0; i < 4; i++) {
@@ -183,9 +183,148 @@ for (const social of [false, true]) {
     next()
     tick()
     assert.equal(r.phase, 'final')
-    assert.ok(ps.every((p) => p.score === (social ? 1070 : 1000)))
+    assert.ok(ps.every((p) => p.score === (social ? 1070 : questions.length * 100)))
     r.host('reset', t)
     assert.equal(r.phase, 'lobby')
     assert.ok(ps.every((p) => p.score === 0))
   })
 }
+
+test('Winter Olympics skips the draw, plays the three sports and records one complete run', () => {
+  const r = new Room(() => assert.fail('Unexpected lottery'))
+  const start = () => r.host('next', 0, undefined, 'olympics')
+  start()
+  assert.equal(r.phase, 'lobby')
+  const { player } = r.join('Sam')
+  for (const mode of ['anything', 'constructor', ['quiz'], null]) {
+    r.host('next', 0, undefined, mode)
+    assert.equal(r.phase, 'lobby')
+  }
+  start()
+  assert.equal(r.mode, 'olympics')
+  assert.deepEqual(r.order, ['scooter', 'jump', 'bob'])
+  let t = 0
+  const next = () => r.host('next', ++t)
+  for (const game of ['scooter', 'jump', 'bob']) {
+    assert.equal(r.phase, 'brief')
+    assert.equal(r.game, game)
+    assert.equal(r.view(player, t).mode, 'olympics')
+    next()
+    r.tick((t += 3000), 0.03)
+    assert.equal(r.phase, 'playing')
+    next()
+    assert.equal(r.phase, 'results')
+    next()
+  }
+  assert.equal(r.phase, 'final')
+  r.host('reset', ++t)
+  const lobby = r.view(null, t)
+  assert.equal(lobby.mode, null)
+  assert.equal(lobby.lastMode, 'olympics')
+  assert.equal(lobby.scoreboard.olympics[0].runs, 1)
+  assert.equal(lobby.scoreboard.olympics[0].wins, 0)
+  assert.deepEqual(lobby.scoreboard.challenge, [])
+  assert.deepEqual(lobby.scoreboard.quiz, [])
+  assert.equal(r.view(player, t).scoreboard, undefined)
+})
+
+test('Snowland Quiz keeps personal bests and tied wins across resets, reconnects and reused seats', () => {
+  const r = new Room()
+  const { player: a, token } = r.join('Pip')
+  const b = r.join('Holly').player
+  const tapScore = questions.filter((q) => !q.arena).length * 100
+  let t = 0
+  const next = () => r.host('next', ++t)
+  function quiz(winners) {
+    r.host('next', ++t, undefined, 'quiz')
+    assert.deepEqual(r.order, ['quiz'])
+    assert.equal(r.phase, 'brief')
+    next()
+    r.tick((t += 3000), 0.03)
+    for (const [i, q] of questions.entries()) {
+      if (!q.arena)
+        for (const p of winners)
+          r.input(p, { round: r.round, type: 'act', action: 'pick', value: i + ':' + q.correct }, ++t)
+      next()
+      next()
+    }
+    assert.equal(r.phase, 'results')
+    next()
+    assert.equal(r.phase, 'final')
+    r.host('reset', ++t)
+    return r.view(null, t).scoreboard.quiz.map((p) => [p.name, p.best, p.runs, p.wins])
+  }
+  assert.deepEqual(quiz([a]), [
+    ['Pip', tapScore, 1, 1],
+    ['Holly', 0, 1, 0],
+  ])
+  r.disconnect(a, ++t)
+  assert.equal(r.join(null, token).player, a)
+  assert.deepEqual(quiz([b]), [
+    ['Pip', tapScore, 2, 1],
+    ['Holly', tapScore, 2, 1],
+  ])
+  assert.deepEqual(quiz([a, b]), [
+    ['Pip', tapScore, 3, 2],
+    ['Holly', tapScore, 3, 2],
+  ])
+  r.remove(a)
+  const c = r.join('Pip').player
+  assert.equal(c.id, a.id)
+  assert.deepEqual(quiz([c]), [
+    ['Pip', tapScore, 3, 2],
+    ['Holly', tapScore, 4, 2],
+    ['Pip', tapScore, 1, 1],
+  ])
+  r.host('next', ++t, undefined, 'olympics')
+  next()
+  r.tick((t += 3000), 0.03)
+  next()
+  r.host('reset', ++t)
+  const lobby = r.view(null, t)
+  assert.equal(lobby.lastMode, 'quiz')
+  assert.deepEqual(lobby.scoreboard.olympics, [])
+})
+
+test('single games can be replayed and switched without touching ranked scores', () => {
+  const r = new Room(() => assert.fail('Unexpected lottery'))
+  let t = 0
+  const next = () => r.host('next', ++t)
+  const choose = (id) => r.host('next', ++t, id, 'single')
+  choose('jump')
+  assert.equal(r.phase, 'lobby')
+  const { player } = r.join('Tester')
+  for (const id of [null, undefined, 'winter', 'toString', ['jump'], '']) {
+    choose(id)
+    assert.equal(r.phase, 'lobby')
+  }
+  for (const game of ['raid', 'quiz', 'cards', 'chorus', 'bob', 'jump', 'scooter']) {
+    choose(game)
+    assert.deepEqual(r.order, [game])
+    assert.equal(r.view(player, t).mode, 'single')
+    assert.equal(r.game, game)
+    assert.equal(r.phase, 'brief')
+    next()
+    r.tick((t += 3000), 0.03)
+    assert.equal(r.phase, 'playing')
+    if (game === 'quiz')
+      r.input(
+        player,
+        { round: r.round, type: 'act', action: 'pick', value: '0:' + questions[0].correct },
+        ++t,
+      )
+    for (let i = 0; i < 30 && r.phase === 'playing'; i++) next()
+    assert.equal(r.phase, 'results')
+    if (game === 'quiz') assert.ok(player.score > 0)
+    next()
+    assert.equal(r.phase, 'brief')
+    assert.equal(r.game, game)
+    assert.equal(player.score, 0)
+    assert.deepEqual(r.points, {})
+    r.host('reset', ++t)
+    assert.equal(r.phase, 'lobby')
+    assert.equal(r.players[0], player)
+    assert.deepEqual(r.view(null, t).scoreboard, { challenge: [], olympics: [], quiz: [] })
+    assert.equal(r.lastMode, null)
+  }
+})

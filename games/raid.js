@@ -2,10 +2,10 @@ import { randomInt } from 'node:crypto'
 import { caches, door, foot, gifts, halfWidth, maxHP, summit } from '../public/games/raid-map.js'
 
 const weapons = {
-  snow: { damage: 1, force: 225, reach: 248, speed: 330, cooldown: 610, verb: 'TOSS' },
-  gun: { damage: 2, force: 150, reach: 360, speed: 680, cooldown: 520, verb: 'FIRE' },
-  axe: { damage: 3, force: 355, reach: 54, cooldown: 790, verb: 'AXE' },
-  kick: { damage: 1, force: 575, reach: 44, cooldown: 850, verb: 'KICK' },
+  snow: { damage: 1, force: 225, reach: 248, speed: 330, cooldown: 610, verb: 'HEITÄ' },
+  gun: { damage: 2, force: 150, reach: 360, speed: 680, cooldown: 520, verb: 'AMMU' },
+  axe: { damage: 3, force: 355, reach: 54, cooldown: 790, verb: 'LYÖ' },
+  kick: { damage: 1, force: 575, reach: 44, cooldown: 850, verb: 'POTKI' },
 }
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
@@ -110,14 +110,14 @@ export function create(players, now, draw = randomInt) {
     keyIndex = draw(caches.length)
     shots.length = 0
     p.vx = p.vy = 0
-    message(p, 'Search the gold gifts', time)
+    message(p, 'Tutki kultaiset lahjat', time)
   }
 
   function eliminate(p, time, attacker) {
     p.hp = 0
     if (attacker) attacker.kills++
     if (players.length === 1 && !p.player.bot) return finish()
-    events.push({ x: p.x, y: p.y, text: attacker ? attacker.id + ' KO ' + p.id : p.id + ' OUT', at: time })
+    events.push({ x: p.x, y: p.y, text: attacker ? attacker.id + ' PUDOTUS ' + p.id : p.id + ' ULOS', at: time })
     const left = party.filter(living)
     if (left.length <= 1) startHunt(left[0], time)
   }
@@ -131,7 +131,7 @@ export function create(players, now, draw = randomInt) {
     q.vx = x * w.force
     // A boot sends the opponent tumbling downhill, even when kicked from below.
     q.vy = kind === 'kick' ? w.force * (0.83 + 0.35 * y) : (y + 0.3) * w.force
-    message(q, '−' + w.damage + ' HP · ' + p.id, time)
+    message(q, '−' + w.damage + ' ♥ · ' + p.id, time)
     events.push({ x: q.x, y: q.y, text: '−' + w.damage, at: time })
     if (!q.hp) eliminate(q, time, p)
   }
@@ -142,7 +142,7 @@ export function create(players, now, draw = randomInt) {
     if (time < (kick ? p.kick : p.ready)) return
     const q = nearest(p, party, w.reach)
     if (!q) {
-      message(p, 'Move closer to a rival', time)
+      message(p, 'Mene lähemmäs vastustajaa', time)
       return
     }
     const angle = Math.atan2(q.y - p.y, q.x - p.x)
@@ -157,7 +157,7 @@ export function create(players, now, draw = randomInt) {
       p.weapon = 'snow'
       p.ammo = 4
       p.ready = time + 1500
-      message(p, 'Packing snowballs…', time)
+      message(p, 'Tehdään lumipalloja…', time)
     }
   }
 
@@ -190,11 +190,11 @@ export function create(players, now, draw = randomInt) {
     if (box.item === 'hp') {
       const gain = Math.min(3, maxHP - p.hp)
       p.hp += gain
-      message(p, '+' + gain + ' HP', time)
+      message(p, '+' + gain + ' ♥', time)
     } else {
       p.weapon = box.item
       p.ammo = box.item === 'gun' ? 5 : box.item === 'snow' ? 10 : 0
-      message(p, { axe: 'Axe equipped', gun: 'Gun · 5 rounds', snow: '10 snowballs' }[box.item], time)
+      message(p, { axe: 'Sait kirveen', gun: 'Ase · 5 panosta', snow: '10 lumipalloa' }[box.item], time)
     }
     events.push({ x: box.x, y: box.y, text: box.item.toUpperCase(), at: time })
   }
@@ -214,15 +214,15 @@ export function create(players, now, draw = randomInt) {
 
   function search(p, time) {
     if (hasKey) {
-      if (distance(p, door) > 38) return message(p, 'Go up to the cabin door', time)
+      if (distance(p, door) > 38) return message(p, 'Mene mökin ovelle', time)
       p.won = true
       return finish()
     }
     const i = cacheAt(p)
-    if (i < 0) return message(p, 'Stand by a gold gift', time)
+    if (i < 0) return message(p, 'Mene kultaisen lahjan viereen', time)
     searched.add(i)
     hasKey = i === keyIndex
-    message(p, hasKey ? 'Key found!' : 'Empty · Try another', time)
+    message(p, hasKey ? 'Avain löytyi!' : 'Tyhjä · Kokeile toista', time)
   }
 
   const game = {
@@ -325,16 +325,16 @@ export function create(players, now, draw = randomInt) {
       if (survivor) {
         const near = hasKey ? distance(p, door) <= 38 : cacheAt(p) >= 0
         const hint = hasKey
-          ? 'Climb back to the door'
+          ? 'Kiipeä takaisin ovelle'
           : distance(p, caches[keyIndex]) < 115
-            ? 'Getting warm!'
-            : 'Look for gold gifts'
+            ? 'Polttaa!'
+            : 'Etsi kultaisia lahjoja'
         return {
           ...common,
-          cue: hasKey ? 'Unlock the cabin' : 'Find the hidden key',
+          cue: hasKey ? 'Avaa mökin ovi' : 'Etsi piilotettu avain',
           hasKey,
-          primary: hasKey ? 'ENTER' : 'OPEN',
-          feedback: near ? 'In reach!' : time < p.noteUntil ? p.note : hint,
+          primary: hasKey ? 'SISÄÄN' : 'AVAA',
+          feedback: near ? 'Olet tarpeeksi lähellä!' : time < p.noteUntil ? p.note : hint,
         }
       }
       const w = weapons[p.weapon]
@@ -344,11 +344,11 @@ export function create(players, now, draw = randomInt) {
         weapon: p.weapon,
         ammo: p.ammo,
         primary: w.verb,
-        secondary: 'KICK',
+        secondary: 'POTKI',
         cooling: time < p.ready,
         kicking: time < p.kick,
-        cue: p.cold ? 'Freezing! Go uphill' : onHill(p) ? 'Hold the summit' : 'Take the summit',
-        feedback: time < p.noteUntil ? p.note : target ? 'Target · ' + target.id : 'Run over gifts to equip',
+        cue: p.cold ? 'Jäädyt! Kiipeä ylös' : onHill(p) ? 'Pidä huippu hallussasi' : 'Valtaa huippu',
+        feedback: time < p.noteUntil ? p.note : target ? 'Kohde · ' + target.id : 'Juokse lahjojen yli',
       }
     },
   }

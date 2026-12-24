@@ -1,18 +1,27 @@
 import * as T from './three.module.js'
-import { coursePoint } from './scooter.js'
+import {
+  coursePoint,
+  bank,
+  cruise,
+  halfWidth,
+  gateHalf,
+  lapLength,
+  scale as worldScale,
+  surfaceHeight,
+} from './trail.js'
 import { panorama } from './panorama.js'
 import { snowmobile } from './snowmobile.js'
 import { powder } from './powder.js'
+import { renderScale } from './resolution.js'
 
 // The TV map and the rider's camera use the same centreline and right vector.
 // Map pixels become horizontal world units. Height repeats at the lap boundary.
 function point(t, x = 0) {
   const p = coursePoint(t, x)
-  const h = (t * Math.PI) / 6
   return {
-    x: p.x,
-    z: p.y,
-    y: 8 * Math.sin(h * 2) + 5 * Math.sin(3 * h + 0.8) + 3 * Math.sin(h * 5),
+    x: p.x * worldScale,
+    z: p.y * worldScale,
+    y: surfaceHeight(t, x),
     yaw: -p.angle - Math.PI / 2,
   }
 }
@@ -42,45 +51,61 @@ function blocks(parent, paint) {
 function landscape(scene) {
   const verts = [],
     colors = []
-  function drift(t, side) {
-    const angle = (t * Math.PI) / 6
-    const depth = 1.6 + 0.53 * Math.cos(23 * angle + side) + 0.3 * Math.sin(71 * angle)
-    const edge = point(t, side * (0.95 - 0.011 * depth))
-    const crest = point(t, side * 0.991)
-    const bank = point(t, side * 1.03)
-    edge.y += 0.16
-    crest.y += depth * 0.68
-    bank.y += depth * 0.75
-    return [edge, crest, bank]
-  }
-  function face(corners, color) {
-    const tint = new T.Color(color)
-    for (const i of [0, 1, 2, 2, 3, 0]) {
-      const p = corners[i]
-      verts.push(p.x, p.y, p.z)
-      colors.push(tint.r, tint.g, tint.b)
-    }
-  }
-  function strip(a, b, left, right, height, color) {
-    const corners = [point(a, left), point(a, right), point(b, right), point(b, left)]
-    for (const p of corners) p.y += height
-    face(corners, color)
-  }
-  for (let i = 0; i < 240; i++) {
-    const a = i / 20,
-      b = (i + 1) / 20
-    strip(a, b, -1.05, 1.05, 0, i % 4 < 2 ? 0xaacde4 : 0xb0d2e7)
+  // Offset the samples longitudinally so that facets don't line up
+  // across the packed snow. The outside edge follows the collision query.
+  const rows = lapLength * 28
+  const row = (i) => {
+    const t = (i * lapLength) / rows
+    const points = []
     for (const side of [-1, 1]) {
-      strip(a, b, side * 1.04, side * 2.35, -0.1, 0x88aed2)
-      const left = drift(a, side),
-        right = drift(b, side)
-      face([left[0], left[1], right[1], right[0]], i % 3 === 0 ? 0xd4eafb : 0xd9f0ff)
-      face([left[1], left[2], right[2], right[1]], 0xf8fdff)
-      strip(a, b, side * 0.89, side * 0.922, 0.15, i % 6 < 3 ? 0xff4558 : 0xfff6d2)
-      strip(a, b, side * 0.86, side * 0.89, 0.13, 0xeafcff)
-      if (i % 4 < 3) strip(a, b, side * 0.36, side * 0.37, 0.12, 0x93bad6)
+      const foot = bank(t, side)
+      const offsets = [
+        0.25,
+        0.51,
+        0.77,
+        foot * 0.87,
+        foot * 0.95,
+        foot,
+        foot + 0.055,
+        foot + 0.115,
+        foot + 0.18,
+      ]
+      // The tightest inside radius is 81 units. Fold the distant snow
+      // down behind the bank before the inside normals can intersect.
+      const far = side > 0 ? 79 : 150
+      offsets.push(far / halfWidth)
+      const strip = offsets.map((u, j) => {
+        const at = j < 4 ? t + 0.013 * Math.sin((2 * Math.PI * 13 * i) / rows + j * 3 + side) : t
+        const v = point(at, side * u)
+        const light = 0.5 + 0.5 * Math.sin((37 * at * Math.PI * 2) / lapLength + 3 * j + side)
+        const tint = new T.Color(
+          j < 3 ? 0xabcde9 : j < 5 ? 0xe0f3ff : j === 5 ? 0x95b1d6 : j < 8 ? 0xf6fbff : 0x94afd8,
+        )
+        tint.lerp(new T.Color(j === 7 ? 0xffe6d9 : 0xe4f6ff), light * (j < 3 ? 0.19 : 0.45))
+        return { ...v, tint }
+      })
+      const last = strip.at(-1)
+      strip.push({ ...last, y: -32 })
+      if (side < 0) points.push(...strip.reverse(), { ...point(t), tint: new T.Color(0xb2d4ed) })
+      else points.push(...strip)
     }
-    if (i % 3 === 0) strip(a, b, -0.012, 0.012, 0.12, 0xffffff)
+    return points
+  }
+  let prev = row(0)
+  for (let i = 1; i <= rows; i++) {
+    const next = row(i)
+    for (let j = 1; j < next.length; j++) {
+      const left = prev[j - 1],
+        right = prev[j],
+        front = next[j],
+        back = next[j - 1]
+      const shade = 0.985 + 0.045 * Math.sin(i * 17 + j * 43)
+      for (const v of [left, right, front, front, back, left]) {
+        verts.push(v.x, v.y, v.z)
+        colors.push(v.tint.r * shade, v.tint.g * shade, v.tint.b * shade)
+      }
+    }
+    prev = next
   }
   const geo = new T.BufferGeometry()
   geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
@@ -91,38 +116,38 @@ function landscape(scene) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
-  const samples = Array.from({ length: 120 }, (_, i) => point(i / 10))
+  const samples = Array.from({ length: 360 }, (_, i) => point((i * lapLength) / 360))
   const clear = (p, r) => samples.every((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 > r * r)
   const lights = []
   blocks(scene, (add) => {
-    add(440, -40, 220, 2000, 22, 2000, 0x88aace)
-    for (let i = 0; i < 120; i++) {
+    add(660, -40, 330, 2600, 22, 2600, 0x88aace)
+    for (let i = 0; i < 42; i++) {
       const side = i % 2 ? 1 : -1
-      const p = point(i / 10, side * 1.07)
-      if (!clear(p, 45)) continue
-      add(p.x, p.y + 1, p.z, 2.2, 4, 15, 0x52789d, p.yaw)
-      add(p.x, p.y + 3, p.z, 2.6, 0.85, 15, 0xeefbff, p.yaw)
-      if (i % 5 === 0) {
+      const p = point((i * lapLength) / 42, side * 1.22)
+      if (clear(p, halfWidth + 6)) {
         add(p.x, p.y + 9, p.z, 1.2, 18, 1.2, 0x342842)
         add(p.x, p.y + 17, p.z, 3, 4, 3, 0xffd264)
         add(p.x, p.y + 19.5, p.z, 4, 1, 4, 0xffffff)
         lights.push([p.x, p.y + 17, p.z])
       }
     }
-    for (let i = 0; i < 260; i++) {
-      const p = point((i * 12) / 260, (i % 2 ? 1 : -1) * (1.26 + rand() * 1.44))
-      if (!clear(p, 56)) continue
+    for (let i = 0; i < 380; i++) {
+      const p = point((i * lapLength) / 380, (i % 2 ? 1 : -1) * (1.3 + rand() * 1.35))
+      if (!clear(p, halfWidth + 17)) continue
       const h = 21 + rand() * 38
-      add(p.x, p.y - 4, p.z, 3, 26, 3, 0x513846)
+      add(p.x, p.y - 17, p.z, 3, 68, 3, 0x513846)
+      add(p.x, p.y - 24, p.z, h * 0.62, 48, h * 0.6, 0xa9ccee, 0.55)
+      add(p.x, p.y - 1, p.z, h * 0.46, 4, h * 0.45, 0xd7eaff, 0.27)
       for (let j = 0; j < 4; j++) {
         const w = h * (0.51 - j * 0.11)
         add(p.x, p.y + h * (0.25 + 0.19 * j), p.z, w, h * 0.19, w, j % 2 ? 0x15605a : 0x154457, 0.25)
         add(p.x, p.y + h * (0.36 + 0.19 * j), p.z, w * 0.92, h * 0.085, w * 0.92, 0xc0e5ff, 0.25)
       }
     }
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < lapLength; i++) {
       const p = point(i + 0.32, -1.92)
-      if (!clear(p, 75)) continue
+      if (!clear(p, halfWidth + 31)) continue
+      add(p.x, p.y - 24, p.z, 55, 48, 53, 0xb6d6ef)
       add(p.x, p.y, p.z, 34, 36, 29, 0x863e36)
       for (let k = 0; k < 6; k++) add(p.x, p.y + 18 + k * 2, p.z, 39 - k * 6, 2.5, 35, 0xfff2db)
       for (const side of [-1, 1])
@@ -133,13 +158,22 @@ function landscape(scene) {
     }
     const p = point(0)
     for (const side of [-1, 1]) {
-      const q = point(0, side)
+      const q = point(0, side * 1.16)
       add(q.x, q.y + 15, q.z, 3, 32, 3, 0xf33d4b, p.yaw)
     }
     for (let i = 0; i < 20; i++) {
-      const q = point(0, (i - 9.5) / 10)
+      const q = point(0, (i - 9.5) * 0.116)
       for (let j = 0; j < 2; j++)
-        add(q.x, q.y + 29 + j * 4.6, q.z, 4.63, 4.62, 2, (i + j) % 2 ? 0xffffff : 0x1d2540, p.yaw)
+        add(
+          q.x,
+          p.y + 29 + j * 4.6,
+          q.z,
+          halfWidth * 0.116 + 0.04,
+          4.62,
+          2,
+          (i + j) % 2 ? 0xffffff : 0x1d2540,
+          p.yaw,
+        )
     }
   })
   const halo = document.createElement('canvas')
@@ -168,6 +202,86 @@ function landscape(scene) {
   )
 }
 
+// Three impressions share one geometry. Each distance sample joins the
+// last pair of edges, including through a yaw change or a long frame.
+function tracks(scene) {
+  const count = 96,
+    stride = 18
+  const positions = new T.BufferAttribute(new Float32Array(count * stride * 3), 3)
+  const tint = new T.BufferAttribute(new Float32Array(count * stride * 4), 4)
+  const geometry = new T.BufferGeometry()
+  geometry.setAttribute('position', positions)
+  geometry.setAttribute('color', tint)
+  const mesh = new T.Mesh(
+    geometry,
+    new T.MeshBasicMaterial({
+      transparent: true,
+      vertexColors: true,
+      side: T.DoubleSide,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  )
+  mesh.frustumCulled = false
+  scene.add(mesh)
+  const ages = new Float32Array(count).fill(2)
+  let last,
+    edges,
+    index = 0
+  function contacts(t, x, yaw) {
+    const c = Math.cos(yaw),
+      s = Math.sin(yaw)
+    const station = (forward, right) =>
+      point(t + (forward * c - right * s) / cruise, x + (right * c + forward * s) / halfWidth)
+    return [
+      station(-6.6, -1.6),
+      station(-6.6, 1.6),
+      station(4, -4.05),
+      station(4, -3.25),
+      station(4, 3.25),
+      station(4, 4.05),
+    ]
+  }
+  return (t, x, yaw, reset, dt) => {
+    if (!last || reset || t < last.t) {
+      ages.fill(2)
+      last = { t, x, yaw }
+      edges = contacts(t, x, yaw)
+    }
+    const distance = Math.hypot((t - last.t) * cruise, (x - last.x) * halfWidth)
+    const steps = Math.floor(distance / 1.25)
+    for (let i = 1; i <= steps; i++) {
+      const u = i / steps
+      const next = contacts(
+        last.t + u * (t - last.t),
+        last.x + u * (x - last.x),
+        last.yaw + u * (yaw - last.yaw),
+      )
+      ages[index] = 0
+      let k = index * stride
+      for (let j = 0; j < 6; j += 2) {
+        for (const v of [edges[j], edges[j + 1], next[j + 1], next[j + 1], next[j], edges[j]])
+          positions.setXYZ(k++, v.x, v.y + 0.105, v.z)
+      }
+      edges = next
+      index = (index + 1) % count
+    }
+    if (steps) {
+      last = { t, x, yaw }
+      positions.needsUpdate = true
+    }
+    for (let i = 0; i < count; i++) {
+      ages[i] += dt
+      const fade = Math.max(0, 1 - ages[i] / 1.3)
+      for (let j = 0; j < stride; j++)
+        tint.setXYZW(i * stride + j, 0.14, 0.32, 0.54, fade * (j < 6 && i % 2 ? 0.32 : 0.17))
+    }
+    tint.needsUpdate = true
+  }
+}
+
 export function start(canvas, player) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' })
   const scene = new T.Scene()
@@ -186,11 +300,12 @@ export function start(canvas, player) {
   sun.position.set(-80, 120, 40)
   scene.add(sun)
   landscape(scene)
-  const { sled, pilot } = snowmobile(player.color)
+  const { sled, pilot, skis } = snowmobile(player.color)
   scene.add(sled)
   const snow = new T.Group()
   scene.add(snow)
   const spray = powder(snow)
+  const stamp = tracks(scene)
   const cameraTarget = new T.Vector3()
   const previewPoint = new T.Vector3()
   let previewStart = null
@@ -199,22 +314,24 @@ export function start(canvas, player) {
     scene.add(gate)
     blocks(gate, (add) => {
       for (const side of [-1, 1]) {
-        add(side * 16, 6, 0, 0.9, 12, 1, 0x123b36)
-        add(side * 16, 11, 0, 1.65, 7, 1.8, 0xacff29)
-        add(side * 19, 12, 0, 6, 4, 0.8, 0x58ff26)
-        add(side * 16, 3, 0, 1.3, 4, 1.3, 0xefffff)
+        add(side * gateHalf, 6, 0, 0.9, 12, 1, 0x123b36)
+        add(side * gateHalf, 11, 0, 1.65, 7, 1.8, 0xacff29)
+        add(side * (gateHalf + 3), 12, 0, 6, 4, 0.8, 0x58ff26)
+        add(side * gateHalf, 3, 0, 1.3, 4, 1.3, 0xefffff)
       }
-      add(0, 0.3, 0, 32, 0.32, 2, 0x9dff23)
+      add(0, 0.46, 0, gateHalf * 2, 0.32, 2, 0x9dff23)
     })
     return gate
   })
+  const resolution = renderScale()
   let latest,
     frame,
     last = 0,
     received = 0,
     t = 0,
     x = 0,
-    aspect = 0
+    aspect = 0,
+    scale = 1
   function render(now) {
     if (!canvas.isConnected || document.hidden || (previewStart === null && now - received > 500)) {
       suspend()
@@ -225,27 +342,35 @@ export function start(canvas, player) {
     if (dt < 0.014) return
     last = now
     const a = canvas.clientWidth / Math.max(1, canvas.clientHeight)
-    if (a !== aspect && a > 0) {
+    const nextScale = resolution(dt)
+    if ((a !== aspect || nextScale !== scale) && a > 0) {
+      scale = nextScale
       aspect = a
       camera.aspect = a
-      renderer.setSize(Math.min(800, Math.round(430 * a)), Math.min(430, Math.round(800 / a)), false)
+      renderer.setSize(
+        Math.round(scale * Math.min(800, 430 * a)),
+        Math.round(scale * Math.min(430, 800 / a)),
+        false,
+      )
     }
     const lead = previewStart === null ? Math.min(0.06, (now - received) / 1000) : 0
-    const predicted = latest.t + lead * (latest.boosting ? 1.25 : 1)
-    const reset = Math.abs(predicted - t) > 0.25 || dt >= 0.09
+    const predicted = latest.t + lead * latest.speed
+    const reset = Math.abs(predicted - t) > 0.25
     t = reset ? predicted : T.MathUtils.damp(t, predicted, 35, dt)
-    x = T.MathUtils.damp(x, latest.x + lead * latest.v, 32, dt)
+    x = reset ? latest.x : T.MathUtils.damp(x, latest.x + lead * latest.v, 32, dt)
     const p = point(t, x)
     const front = point(t + 0.045, x),
       rear = point(t - 0.045, x)
     const pitch = Math.atan2(front.y - rear.y, Math.hypot(front.x - rear.x, front.z - rear.z))
-    sled.position.set(p.x, p.y + 0.18, p.z)
-    sled.rotation.set(pitch, p.yaw - latest.v * 0.17, -latest.v * 0.025, 'YXZ')
+    sled.position.set(p.x, p.y + 0.12 - latest.impact * 0.14, p.z)
+    sled.rotation.set(pitch - latest.impact * 0.065, p.yaw - latest.yaw, -latest.v * 0.025, 'YXZ')
+    for (const ski of skis)
+      ski.rotation.y = T.MathUtils.damp(ski.rotation.y, -0.24 * (latest.steer || 0), 13, dt)
     pilot.rotation.z = -latest.v * 0.08
     pilot.position.x = -latest.v * 0.4
     const behind = point(t - 0.24, x * 0.8),
       ahead = point(t + 0.19, x * 0.78)
-    camera.position.set(behind.x, behind.y + 21, behind.z)
+    camera.position.set(behind.x, behind.y + 21 + latest.impact * 0.7 * Math.sin(now * 0.04), behind.z)
     cameraTarget.set(ahead.x, ahead.y + 4, ahead.z)
     if (previewStart !== null) {
       const blend = T.MathUtils.smoothstep(now - previewStart, 300, 2770)
@@ -271,7 +396,10 @@ export function start(canvas, player) {
       }
     })
     snow.visible = previewStart === null
-    if (snow.visible) spray(sled, dt, latest.v, latest.boosting, reset)
+    if (snow.visible) {
+      stamp(t, x, latest.yaw, reset, dt)
+      spray(sled, dt, latest, reset)
+    }
     renderer.render(scene, camera)
   }
   function suspend() {
@@ -281,7 +409,7 @@ export function start(canvas, player) {
   canvas.dataset.camera = '3d'
   return {
     preview() {
-      latest = { x: 0, v: 0, t: 0, gates: [] }
+      latest = { x: 0, v: 0, t: 0, gates: [], speed: 0, impact: 0, yaw: 0 }
       previewStart = performance.now()
       frame = requestAnimationFrame(render)
     },

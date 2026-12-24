@@ -1,4 +1,6 @@
 import { createServer } from 'node:http'
+import { createServer as createSecureServer } from 'node:https'
+import { wifiTLS } from './tools/wifi-tls.js'
 import { readFile } from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
 import { randomUUID } from 'node:crypto'
@@ -9,8 +11,13 @@ import { Room } from './room.js'
 
 const winterTest = process.argv.includes('--winter')
 const privateTest = winterTest || process.argv.includes('--tailscale')
-if (privateTest && (process.env.BIND || process.env.PUBLIC_URL || process.env.HOST_KEY)) {
-  throw new Error('Unset BIND, PUBLIC_URL and HOST_KEY for local TV hosting over Tailscale.')
+const wifiOnly = process.argv.includes('--wifi')
+const https = process.argv.includes('--https')
+if (https && !wifiOnly) throw new Error('Use npm run wifi:https for local Wi-Fi HTTPS.')
+const localHostOnly = privateTest || wifiOnly
+if (wifiOnly && privateTest) throw new Error('Choose either Wi-Fi or Tailscale hosting.')
+if (localHostOnly && (process.env.BIND || process.env.PUBLIC_URL || process.env.HOST_KEY)) {
+  throw new Error('Unset BIND, PUBLIC_URL and HOST_KEY for local TV hosting.')
 }
 export const room = new Room()
 const port = Number(process.env.PORT || (winterTest ? 2413 : 2412))
@@ -43,20 +50,27 @@ function privateOrigin() {
   }
   throw new Error('Start private Tailscale Serve for 127.0.0.1:' + port + ' first.')
 }
+const wifi = adapters.find((a) => /^wl/.test(a.name))
+if (wifiOnly && !wifi) throw new Error('No Wi-Fi IPv4 address found on a wl* interface. Connect to Wi-Fi first.')
 const address = privateTest
   ? tailnetAddress()
-  : adapters.find((a) => /^wl/.test(a.name)) || adapters.find((a) => /^en|^eth/.test(a.name)) || adapters[0]
+  : wifi || adapters.find((a) => /^en|^eth/.test(a.name)) || adapters[0]
 const origin = winterTest ? privateOrigin() : process.env.PUBLIC_URL
   ? new URL(process.env.PUBLIC_URL).origin
   : 'http://' + (address?.ip || 'localhost') + ':' + port
 const joinURL = origin + '/play'
+const httpsPort = Number(process.env.HTTPS_PORT || 2414)
+const secureURL = https ? 'https://' + address.ip + ':' + httpsPort + '/play' : undefined
 const key = process.env.HOST_KEY || randomUUID()
-const qr = await QRCode.toString(joinURL, { type: 'svg', margin: 4, errorCorrectionLevel: 'M' })
+const makeQR = (url) => QRCode.toString(url, { type: 'svg', margin: 4, errorCorrectionLevel: 'M' })
+const codes = new Map([['/qr.svg', await makeQR(joinURL)]])
+if (secureURL) codes.set('/qr-https.svg', await makeQR(secureURL))
 const types = {
   html: 'text/html',
   css: 'text/css',
   js: 'text/javascript',
   png: 'image/png',
+  jpg: 'image/jpeg',
   mp3: 'audio/mpeg',
   woff2: 'font/woff2',
   svg: 'image/svg+xml',
@@ -70,7 +84,7 @@ async function serve(req, res) {
     if (!type || !/^\/[\w./-]+$/.test(path) || path.includes('..')) throw Error()
     const module = ['/winter/three.module.js','/winter/three.core.js'].includes(path)
     const file = module ? './node_modules/three/build/' + path.split('/').pop() : './public' + path
-    const content = path === '/qr.svg' ? qr : await readFile(new URL(file, import.meta.url))
+    const content = codes.get(path) ?? (await readFile(new URL(file, import.meta.url)))
     res.writeHead(200, {
       'Content-Type': type,
       'Cache-Control': 'no-cache',
@@ -121,15 +135,15 @@ wss.on('connection', (ws, req) => {
     if (m.type === 'hello' && !ws.joined) {
       if (m.tv) {
         ws.host =
-          (!privateTest && key === m.key) ||
+          (!localHostOnly && key === m.key) ||
           (!process.env.PUBLIC_URL &&
             !process.env.HOST_KEY &&
-            (!privateTest || local.includes(req.socket.localAddress)) &&
+            (!localHostOnly || local.includes(req.socket.localAddress)) &&
             local.includes(req.socket.remoteAddress) &&
             !req.headers['x-forwarded-for'] &&
             !req.headers['tailscale-user-login'] &&
             /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host))
-        send(ws, { type: 'welcome', joinURL, host: ws.host })
+        send(ws, { type: 'welcome', joinURL, secureURL, host: ws.host })
       } else {
         const { player, token, error } = room.join(m.name, m.token)
         if (error) return send(ws, { type: 'error', error })
@@ -154,7 +168,7 @@ wss.on('connection', (ws, req) => {
         if (current.phase === 'judge' && (m.turn !== current.round || m.revision !== current.revision)) return
       }
       const target = room.players.find((p) => p.id === m.id)
-      room.host(m.action, now, m.id)
+      room.host(m.action, now, m.id, m.mode)
       if (target && !room.players.includes(target)) owners.get(target)?.close(4002)
     }
     if (ws.player && owners.get(ws.player) === ws) {
@@ -195,17 +209,24 @@ setInterval(() => {
     }
   }
 }, 5000)
-// Both listeners share one room. Private tests never fall back to a wildcard bind.
-const bindings = winterTest ? ['127.0.0.1'] : privateTest ? ['127.0.0.1', address.ip] : [process.env.BIND || '0.0.0.0']
-await Promise.all(
-  bindings.map(
-    (host) =>
-      new Promise((resolve, reject) => {
-        createServer(serve).on('upgrade', upgrade).once('error', reject).listen(port, host, resolve)
-      }),
-  ),
-)
+// All listeners share one room. Explicit network modes never use a wildcard bind.
+const bindings = winterTest
+  ? ['127.0.0.1']
+  : localHostOnly
+    ? ['127.0.0.1', address.ip]
+    : [process.env.BIND || '0.0.0.0']
+function listen(server, host, port) {
+  return new Promise((resolve, reject) => {
+    server.on('upgrade', upgrade).once('error', reject).listen(port, host, resolve)
+  })
+}
+const tls = https && wifiTLS(address.ip)
+await Promise.all([
+  ...bindings.map((host) => listen(createServer(serve), host, port)),
+  ...(tls ? [listen(createSecureServer(tls, serve), address.ip, httpsPort)] : []),
+])
 console.log('TV      http://localhost:' + port + '/tv')
 console.log('Phones  ' + joinURL)
+if (secureURL) console.log('HTTPS   ' + secureURL)
 if (process.env.PUBLIC_URL || process.env.HOST_KEY) console.log('Host    ' + origin + '/tv#' + key)
 if (!address && !process.env.PUBLIC_URL) console.warn('No LAN found. Set PUBLIC_URL for phone play.')

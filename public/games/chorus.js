@@ -11,22 +11,22 @@ function judge(root, data, post) {
   )
   const tiles = data.choices.map(({ text, count, group }) => {
     const index = merged.indexOf(group)
-    const label = index < 0 ? '' : 'Group ' + String.fromCharCode(65 + index)
+    const label = index < 0 ? '' : 'Ryhmä ' + String.fromCharCode(65 + index)
     return `<button class="post-tile judge-tile" style="--group:${groupColors[index] ?? 'var(--ice)'}"
         data-group="${group}" aria-pressed="false" ${post ? '' : 'disabled'}>
       <span><i></i>${label}<b>×${count}</b></span>
       <p dir="auto">${esc(text)}</p>
     </button>`
   })
-  board(root, data, 'Judge the answers', tiles, 'The host is grouping similar answers')
+  board(root, data, 'Vastausten arviointi', tiles, 'Pelinvetäjä yhdistelee vastauksia')
   root.firstElementChild.dataset.ballot = key
   if (!post) return
   const bar = root.querySelector('.post-hint')
   bar.classList.add('judge-bar')
-  bar.innerHTML = `<span>Select answers that mean the same thing</span>
-    <button class="outline" disabled>GROUP</button>
-    <button class="outline" ${data.undo ? '' : 'disabled'}>UNDO</button>
-    <button class="action">SCORE ROUND</button>`
+  bar.innerHTML = `<span>Valitse samaa tarkoittavat vastaukset</span>
+    <button class="outline" disabled>YHDISTÄ</button>
+    <button class="outline" ${data.undo ? '' : 'disabled'}>KUMOA</button>
+    <button class="action">PISTEYTÄ</button>`
   const [merge, undo, score] = bar.querySelectorAll('button')
   const choices = root.querySelectorAll('.judge-tile')
   const selected = new Set()
@@ -41,9 +41,9 @@ function judge(root, data, post) {
       score.disabled = selected.size > 0
       bar.firstElementChild.textContent = selected.size
         ? selected.size === 1
-          ? 'Pick a match or click again to deselect'
-          : 'Group these answers to count them together'
-        : 'Select answers that mean the same thing'
+          ? 'Valitse toinen vastaus tai poista valinta'
+          : 'Yhdistä valitut vastaukset ryhmäksi'
+        : 'Valitse samaa tarkoittavat vastaukset'
     }
   }
   const vote = { type: 'host', action: 'judge', turn: data.round, revision: data.revision }
@@ -61,7 +61,7 @@ export function tv(root, s, post) {
     const members = ids.map((id) => players.find((p) => p.id === id)).filter(Boolean)
     return `<div class="post-tile choir-tile ${points >= 100 ? 'post-win' : ''}">
       <div class="choir-score">
-        <span>${ids.length === 1 ? 'Solo' : ids.length + ' voices'}</span>
+        <span>${ids.length === 1 ? 'Yksin' : ids.length + ' vastausta'}</span>
         <strong>+${points}</strong>
       </div>
       <p dir="auto">${esc(text)}</p>
@@ -77,18 +77,18 @@ export function tv(root, s, post) {
     </div>`
   })
   const high = data.groups[0]?.points
-  const heading = high === 150 ? 'PERFECT UNISON!' : high ? 'IN HARMONY' : 'ALL SOLOS'
-  board(root, data, heading, tiles, 'Biggest match +100  ·  Smaller matches +40  ·  All together +150')
+  const heading = high === 150 ? 'KAIKKI SAMAA MIELTÄ!' : high ? 'SAMA SÄVEL' : 'KAIKKI ERI MIELTÄ'
+  board(root, data, heading, tiles, 'Suurin ryhmä +100 · Muut ryhmät +40 · Kaikki yhdessä +150')
 }
 
 export function phone(root, { data }) {
   if (data.spectator) return screen(root, data, 'chorus', '')
-  if (data.phase === 'judge') return screen(root, data, 'chorus', locked('The host is judging', data.reply))
+  if (data.phase === 'judge') return screen(root, data, 'chorus', locked('Pelinvetäjä arvioi vastauksia', data.reply))
   if (data.phase === 'reveal') {
-    const summary = data.matches > 1 ? data.matches + ' voices together' : 'You sang solo'
+    const summary = data.matches > 1 ? data.matches + ' samaa vastausta' : 'Vain sinä vastasit näin'
     return screen(root, data, 'chorus', reveal(data, summary))
   }
-  if (data.reply) return screen(root, data, 'chorus', locked('Answer in', data.reply))
+  if (data.reply) return screen(root, data, 'chorus', locked('Vastaus lähetetty', data.reply))
   // Connection and roster changes can arrive while a player is typing.
   if (root.querySelector('form[data-turn="' + data.until + '"]')) return
   screen(
@@ -97,13 +97,13 @@ export function phone(root, { data }) {
     'chorus',
     `
     ${question(data)}
-    <p>Guess the most popular answer</p>
+    <p>Arvaa suosituin vastaus</p>
     <form class="choir-write" data-turn="${data.until}">
-      <input aria-label="Your answer" maxlength="24" placeholder="Your answer"
+      <input aria-label="Vastauksesi" maxlength="24" placeholder="Vastauksesi"
         enterkeyhint="send" autocomplete="off" required>
-      <button class="action" type="submit">LOCK IN</button>
+      <button class="action" type="submit">LUKITSE</button>
     </form>
-    <small>24 characters max. Spaces, punctuation and capital letters don’t affect matches.</small>`,
+    <small>Enintään 24 merkkiä. Välilyöntejä, välimerkkejä ja kirjainkokoa ei huomioida.</small>`,
   )
   const form = root.querySelector('form')
   const input = form.querySelector('input')
@@ -111,7 +111,7 @@ export function phone(root, { data }) {
   form.onsubmit = (event) => {
     event.preventDefault()
     if (!/[\p{L}\p{N}]/u.test(input.value)) {
-      input.setCustomValidity('Include a letter or number.')
+      input.setCustomValidity('Kirjoita vähintään yksi kirjain tai numero.')
       input.reportValidity()
       return
     }

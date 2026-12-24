@@ -9,25 +9,25 @@ const gate = (phase) => ['WaitingForPlayer', 'ControllerCalibration', 'ReadyAtGa
 function cue(s) {
   switch (s.phase) {
     case 'Inrun':
-      return s.green ? 'Release now!' : 'Hold for green'
+      return s.green ? 'Irrota nyt!' : 'Odota vihreää'
     case 'TakeoffExtension':
-      return s.timing > physics.takeoff.duration + physics.takeoff.cueLead ? 'Early release' : 'Takeoff'
+      return s.timing > physics.takeoff.duration + physics.takeoff.cueLead ? 'Liian aikaisin' : 'Ponnistus'
     case 'Airborne':
-      return 'Balance'
+      return 'Tasapaino'
     case 'LandingPreparation':
-      return 'Steady for landing'
+      return 'Valmistaudu alastuloon'
     case 'GroundContact':
-      return 'Touchdown'
+      return 'Alastulo'
     case 'Crash':
-      return 'Fall'
+      return 'Kaatuminen'
     case 'Outrun':
-      return 'Landed!'
+      return 'Pystyssä!'
     case 'Results':
-      return 'Jump results'
+      return 'Hypyn tulos'
     case 'NextPlayer':
-      return 'Next jumper'
+      return 'Seuraava hyppääjä'
     default:
-      return 'Hold to start'
+      return 'Aloita painamalla'
   }
 }
 
@@ -162,6 +162,10 @@ export function create(players, now) {
   function view(id) {
     const active = players[index].id
     const next = players[index + 1]?.id ?? null
+    const ownResult = results.find((r) => r.id === id) ?? null
+    // Spectators use the turn and results only. Keeping their view stable
+    // between phase changes also lets the socket skip redundant frames.
+    const waiting = id !== null && (id !== active || !!ownResult)
     const state = {
       id: active,
       turn: index + 1,
@@ -170,19 +174,17 @@ export function create(players, now) {
       until,
       phase: s.phase,
       cue: cue(s),
-      feedback: s.flight ? s.distance.toFixed(1) + ' m' : 'Watch the hill',
-      athlete: telemetry(s),
+      feedback: !waiting && s.flight ? s.distance.toFixed(1).replace('.', ',') + ' m' : 'Katso mäkeä',
+      athlete: waiting ? undefined : telemetry(s),
       results: [...results],
     }
     if (id === null) return state
-    const ownResult = results.find((r) => r.id === id) ?? null
-    const waiting = id !== active || !!ownResult
     return {
       ...state,
       waiting,
       ownResult,
-      cue: ownResult ? 'Jump complete' : id === next ? 'You’re next' : waiting ? 'Watch the hill' : state.cue,
-      action: waiting ? '' : gate(s.phase) ? 'HOLD' : s.phase === 'Inrun' ? 'RELEASE' : '',
+      cue: ownResult ? 'Hyppy ohi' : id === next ? 'Olet seuraavana' : waiting ? 'Katso mäkeä' : state.cue,
+      action: waiting ? '' : gate(s.phase) ? 'PIDÄ' : s.phase === 'Inrun' ? 'IRROTA' : '',
     }
   }
 

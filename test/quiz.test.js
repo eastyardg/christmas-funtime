@@ -7,14 +7,41 @@ const roster = (count) => Array.from({ length: count }, (_, i) => ({ id: 'P' + (
 const pick = (index, i) => ({ type: 'act', action: 'pick', value: index + ':' + i })
 const move = (i) => ({ type: 'move', x: i % 2 ? 1 : -1, y: i < 2 ? -1 : 1 })
 
-test('ten questions with four valid choices and mixed modes', () => {
-  assert.equal(questions.length, 10)
+test('fifteen questions with four valid choices and mixed modes', () => {
+  assert.equal(questions.length, 15)
   assert.equal(questions.filter((q) => q.arena).length, 4)
   for (const q of questions) {
     assert.equal(q.choices.length, 4)
     assert.equal(new Set(q.choices).size, 4)
     assert.ok(q.choices[q.correct])
   }
+})
+
+test('TV and players share the clue but only get the solution at reveal', () => {
+  const game = create(roster(2), 0)
+  let time = 0
+  assert.ok(questions.some((q) => q.picture))
+  for (const [index, q] of questions.entries()) {
+    if (q.picture) {
+      assert.ok(!q.arena)
+      assert.ok(q.picture.id && q.picture.alt.trim() && q.explanation.trim())
+      game.input('P1', pick(index, q.correct), ++time)
+    }
+    for (const id of [null, 'P1', 'P2']) {
+      const before = game.view(id)
+      assert.deepEqual(before.picture, q.picture)
+      assert.equal(before.correct, undefined)
+      assert.equal(before.explanation, undefined)
+    }
+    game.advance(++time)
+    for (const id of [null, 'P1', 'P2']) {
+      const after = game.view(id)
+      assert.equal(after.correct, q.correct)
+      assert.equal(after.explanation, q.explanation)
+    }
+    game.advance(++time)
+  }
+  assert.deepEqual(game.result, { P1: questions.filter((q) => q.picture).length * 100, P2: 0 })
 })
 
 test('tap answers are private until reveal and lock on the first valid answer', () => {
@@ -76,13 +103,16 @@ test('arena rejects taps and bad vectors, stops offline players and permits swit
   assert.deepEqual(game.view(null).counts, [0, 1, 1, 2])
 })
 
-test('nine players finish all ten questions on timers with no double scoring', () => {
+test('nine players finish the quiz on timers with no double scoring', () => {
   const players = roster(9)
   const game = create(players, 0)
   let now = 0
   for (const [index, q] of questions.entries()) {
     assert.equal(game.result, null)
     assert.equal(game.view(null).index, index)
+    const seconds = q.arena ? 20 : (q.seconds ?? 16)
+    assert.equal(game.view(null).until, now + seconds * 1000)
+    assert.equal(game.view('P1').until, game.view(null).until)
     for (const [i, p] of players.entries()) {
       if (i === 8) continue
       const choice = i % 2 ? (q.correct + 1) % 4 : q.correct
@@ -95,7 +125,18 @@ test('nine players finish all ten questions on timers with no double scoring', (
   }
   game.advance(now)
   game.tick(now + 1000, 0.03)
-  assert.deepEqual(Object.values(game.result), [1000, 0, 1000, 0, 1000, 0, 1000, 0, 0])
+  const perfectScore = questions.length * 100
+  assert.deepEqual(Object.values(game.result), [
+    perfectScore,
+    0,
+    perfectScore,
+    0,
+    perfectScore,
+    0,
+    perfectScore,
+    0,
+    0,
+  ])
 })
 
 test('host can advance all questions with a single absent player', () => {
@@ -104,6 +145,6 @@ test('host can advance all questions with a single absent player', () => {
   players[0].online = false
   game.tick(10, 0.01)
   assert.equal(game.view(null).reveal, false)
-  for (let i = 1; i <= 20; i++) game.advance(i * 100)
+  for (let i = 1; i <= questions.length * 2; i++) game.advance(i * 100)
   assert.deepEqual(game.result, { P1: 0 })
 })

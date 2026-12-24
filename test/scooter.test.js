@@ -1,98 +1,150 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { create } from '../games/winter/scooter.js'
+import { bank, coursePoint, halfWidth, lapLength, scale, surfaceHeight } from '../public/winter/trail.js'
 
-const players = (size) => Array.from({ length: size }, (_, i) => ({ id: 'P' + (i + 1), online: true }))
-
-function race(count) {
-  const people = players(count)
-  const game = create(people, 5000)
-  let time = 5000
-  const view = (id = null) => game.view(id, time)
-  const move = (id, x) => game.input(id, { type: 'move', x, y: 0 }, time)
-  function step(ms = 50) {
-    time += ms
-    game.tick(time, ms / 1000)
+function race(count = 1) {
+  const people = Array.from({ length: count }, (_, i) => ({ id: 'P' + (i + 1), online: true }))
+  const game = create(people, 0)
+  let time = 0
+  const view = (id = null) => game.view(id)
+  const move = (x, gas, id = 'P1') => game.input(id, { type: 'move', x, y: 0, gas }, time)
+  const step = (ms = 50) => game.tick((time += ms), ms / 1000)
+  function drive(id = 'P1', lift = true) {
+    const { course, cue } = view(id)
+    if (!course) return
+    const target = course.gates.find((g) => g.at > course.t)?.x ?? 0
+    // Aim ahead of the lateral velocity and release gas at the bend warning.
+    move(2.1 * (target - course.x - course.v * 0.33), lift && cue === 'Kevennä kaasua' ? 0 : 1, id)
   }
-  function follow(id) {
-    // The automatic racer only uses live steering cues shown on the phone.
-    const { cue } = view(id)
-    move(id, cue === 'Steer left' ? -1 : cue === 'Steer right' ? 1 : 0)
-  }
-  return { people, game, view, step, move, follow }
+  return { people, game, view, step, drive, move }
 }
 
-test('green gates reward steering, add a lead and finish sooner than a straight run', () => {
-  const { game, view, step, follow } = race(2)
-  while (view().elapsed < 22.1) {
-    follow('P1')
+test('pedal accelerates, coasts, resumes and times out while idle riders stay at rest', () => {
+  const { move, step, view } = race(2)
+  const speed = () => view('P1').course.speed
+  for (let i = 0; i < 70; i++) {
+    move(0, 1)
     step()
   }
-  const [clean, idle] = view().riders
-  assert.equal(clean.marks, '++++++++++')
-  assert.equal(clean.done, true)
-  assert.equal(idle.done, false)
-  assert.equal(idle.marks, '---------')
-  assert.ok(clean.lead > 1.7)
-  assert.equal(view('P1').waiting, true)
-  step(3200)
-  assert.deepEqual(game.result, { P1: 350, P2: 50 })
+  assert.ok(speed() > 0.94 && speed() < 0.97)
+  const top = speed()
+  move(0, 0)
+  step(2000)
+  assert.ok(Math.abs(speed() - top / 2) < 0.01)
+  move(0, 1)
+  step(250)
+  assert.ok(speed() > top / 2)
+  step(16000)
+  assert.equal(speed(), 0)
+  assert.equal(view('P2').course.t, 0)
 })
 
-test('nine players get identical gates in three equal heats with no input carryover', () => {
-  const { game, view, move, step, follow } = race(9)
+test('lifting before bends beats full throttle and clears all 15 gates in three laps', () => {
+  const { game, step, drive, view } = race(2)
+  const winner = []
+  let impacts = 0
+  const lapsSeen = new Set()
+  while (!game.result) {
+    const c = view('P1').course
+    if (c) {
+      assert.equal(c.collisions, 0)
+      assert.equal(view().riders[0].lap, c.lap)
+      lapsSeen.add(c.lap)
+    }
+    impacts = view('P2').course?.collisions ?? impacts
+    drive()
+    drive('P2', false)
+    step()
+    for (const rider of view().riders) if (rider.done && !winner.includes(rider.id)) winner.push(rider.id)
+  }
+  assert.deepEqual([...lapsSeen], [1, 2, 3])
+  assert.deepEqual(winner, ['P1', 'P2'])
+  assert.ok(impacts > 0)
+  assert.equal(view().riders[0].marks, '+'.repeat(15))
+  assert.equal(game.result.P1, 500)
+  assert.ok(game.result.P2 >= 50 && game.result.P2 < 500)
+})
+
+test('both banks stop outward motion, take one impact and allow immediate recovery', () => {
+  for (const side of [-1, 1]) {
+    const { move, view, step } = race()
+    let maxImpact = 0
+    for (let i = 0; i < 124; i++) {
+      move(i < 64 ? 0 : side, 1)
+      step()
+      const c = view('P1').course
+      assert.ok(Math.abs(c.x) < bank(c.t, side))
+      maxImpact = Math.max(maxImpact, c.impact)
+    }
+    const hit = view('P1').course
+    assert.equal(hit.collisions, 1)
+    assert.ok(maxImpact > 0.6 && hit.speed < 0.7 && hit.powder > 0.5)
+    for (let i = 0; i < 22; i++) {
+      move(-side, 1)
+      step()
+    }
+    const back = view('P1').course
+    assert.ok(Math.abs(back.x) < 0.45 && back.speed > hit.speed)
+  }
+})
+
+test('fixed simulation steps give identical trajectories at different tick rates', () => {
+  function run(ms) {
+    const { move, view, step } = race()
+    for (let i = 0; i < 80; i++) {
+      move(i >= 36 && i < 58 ? -1 : 0, i < 70 ? 1 : 0)
+      for (let j = 0; j < 100; j += ms) step(ms)
+    }
+    return view('P1').course
+  }
+  assert.deepEqual(run(10), run(50))
+})
+
+test('nine players receive the same course in three heats, with private views and reset inputs', () => {
+  const { game, view, step, drive, move } = race(9)
   const track = view().gates
-  const seen = new Set()
   assert.equal(view().heats, 3)
+  assert.equal(view('P4').course, undefined)
+  const seen = new Set()
   for (let heat = 1; heat <= 3; heat++) {
     const { riders, gates, until } = view()
     assert.equal(view().heat, heat)
     assert.equal(riders.length, 3)
     assert.deepEqual(gates, track)
-    for (const rider of riders) {
-      assert.equal(rider.x, 0)
-      assert.equal(view(rider.id).waiting, false)
-      assert.equal(view(rider.id).until, until)
-      seen.add(rider.id)
+    for (const { id } of riders) {
+      assert.equal(view(id).until, until)
+      assert.equal(view(id).course.speed, 0)
+      assert.equal(view(id).course.riders, undefined)
+      seen.add(id)
     }
     while (!game.result && view().heat === heat) {
-      if (heat < 3) {
-        move('P9', -1)
-        assert.equal(view('P9').waiting, true)
-      }
-      for (const { id } of riders) follow(id)
+      if (heat < 3) move(-1, 1, 'P9')
+      for (const { id } of riders) drive(id)
       step()
     }
   }
   assert.equal(seen.size, 9)
-  assert.deepEqual(Object.values(game.result), Array(9).fill(350))
+  assert.deepEqual(Object.values(game.result), Array(9).fill(500))
 })
 
-test('a disconnect stops steering, prevents free gates and never blocks the next race', () => {
-  const { people, game, move, step, view } = race(1)
-  move('P1', -1)
-  for (let i = 0; i < 8; i++) step()
-  const x = view().riders[0].x
-  people[0].online = false
-  move('P1', 1)
-  step(3000)
-  assert.equal(view().riders[0].x, x)
-  assert.equal(view().riders[0].marks, '-')
-  step(23000)
-  assert.deepEqual(game.result, { P1: 0 })
-})
-
-test('skip locks in earned gates only and eventually settles every player once', () => {
-  const { game, view, step, follow } = race(12)
-  for (let i = 0; i < 60; i++) {
-    follow('P1')
+test('disconnect clears controls and skip retains only earned gate points', () => {
+  const { people, game, view, step, drive, move } = race(12)
+  for (let i = 0; i < 105; i++) {
+    drive()
     step()
   }
-  game.advance(8000)
+  assert.equal(view('P1').course.marks, '+')
+  people[0].online = false
+  move(-1, 1)
+  step(16000)
+  assert.equal(view('P1').course.speed, 0)
+  assert.equal(view('P1').course.steer, 0)
+  game.advance(22000)
   assert.equal(view().heat, 2)
   assert.equal(view('P1').waiting, true)
-  game.advance(9000)
-  game.advance(10000)
+  step(100000)
+  step(100000)
   assert.equal(game.result.P1, 30)
   assert.equal(Object.keys(game.result).length, 12)
   assert.equal(
@@ -101,35 +153,21 @@ test('skip locks in earned gates only and eventually settles every player once',
   )
 })
 
-test('private views only carry the current rider and repeat the same course on lap two', () => {
-  const { step, view } = race(6)
-  assert.equal(view('P4').course, undefined)
-  const before = view('P1').course
-  assert.equal(before.lap, 1)
-  assert.equal(before.laps, 2)
-  assert.equal(before.riders, undefined)
-  assert.equal(before.gates.length, 2)
-  step(12000)
-  const after = view('P1').course
-  assert.equal(after.lap, 2)
-  assert.equal(after.t, 12)
-  assert.deepEqual(
-    after.gates,
-    before.gates.map((g) => ({ ...g, at: g.at + before.lapLength })),
-  )
-  assert.equal(view().riders[0].lap, 2)
-})
-
-test('the phone camera and TV share a closed clockwise circuit with 92px track width', async () => {
-  const { coursePoint } = await import('../public/winter/scooter.js')
-  for (let t = 0; t < 12; t += 0.125) {
-    const p = coursePoint(t),
-      q = coursePoint(t + 12)
-    assert.deepEqual(p, q)
+test('TV and phone share a wider closed route with continuous banks and forward-facing inner edges', () => {
+  assert.equal(lapLength, 18)
+  for (let t = 0; t < lapLength; t += 1 / 64) {
+    const p = coursePoint(t)
+    assert.deepEqual(p, coursePoint(t + lapLength))
     const a = coursePoint(t, -1),
       b = coursePoint(t, 1)
-    assert.ok(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - 92) < 1e-6)
-    const next = coursePoint(t + 0.03, 1)
-    assert.ok((next.x - b.x) * Math.cos(p.angle) + (next.y - b.y) * Math.sin(p.angle) > 0)
+    assert.ok(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) * scale - 92 * 1.35) < 1e-6)
+    for (const side of [-1, 1]) {
+      const x = side * bank(t, side)
+      const q = coursePoint(t, x),
+        next = coursePoint(t + 0.01, x)
+      assert.ok((next.x - q.x) * Math.cos(p.angle) + (next.y - q.y) * Math.sin(p.angle) > 0)
+      assert.ok(Math.abs(surfaceHeight(t, x) - surfaceHeight(t + lapLength, x)) < 1e-8)
+      assert.ok(Math.abs(x) * halfWidth > 46)
+    }
   }
 })

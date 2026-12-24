@@ -7,37 +7,40 @@ import * as quiz from './games/quiz.js'
 import * as cards from './games/cards.js'
 import * as chorus from './games/chorus.js'
 
+import { createLobby, modeNames } from './lobby.js'
 import * as draw from './draw.js'
 import * as winter from './winter/index.js'
+import { lobbyTilt } from './winter/lobby-tilt.js'
+import { setTilt } from './winter/motion.js'
 const games = { raid, quiz, cards, chorus, scooter: winter, jump: winter, bob: winter }
 const scenes = {
   ...winter.scenes,
   raid: [
-    'Summit Showdown',
-    'Be the last one standing. Find the hidden key and unlock the cabin.',
-    'Run over gifts for health or weapons. Attack the nearest rival or kick them downhill. Stay inside the storm ring.',
-    '5 pts/sec alone on top · 40 per KO · 350 for the cabin',
+    'Kukkulan kuningas',
+    'Selviä viimeisenä, etsi avain ja avaa mökin ovi.',
+    'Kerää lahjoista elämää ja aseita. Iske lähintä vastustajaa tai potkaise hänet alas. Pysy kehän sisällä.',
+    'Huipulla yksin 5 p/s · Pudotus 40 p · Mökki 350 p',
     'parcel-tall',
   ],
   quiz: [
-    'Polar Quiz',
-    'Ten questions. Tap an answer on your phone to lock it in.',
-    'When the arena appears, steer into the right corner. Stay there until time runs out.',
-    'Each correct answer earns 100 points.',
+    modeNames.quiz,
+    'Lukitse vastaus napauttamalla. Katso kuvavihje TV:stä tai puhelimesta.',
+    'Kun näet pelialueen, ohjaa hahmosi oikeaan kulmaan. Pysy siellä ajan loppuun asti.',
+    'Oikeasta vastauksesta saa 100 pistettä.',
     'star',
   ],
   cards: [
-    'Sleigh Mail',
-    'Pick the funniest way to finish each sentence.',
-    'Vote for someone else’s punchline. You have four chances to win the room.',
-    '80 per vote. Vote for each other for an extra 40.',
+    'Rekiposti',
+    'Valitse lauseelle hauskin loppu.',
+    'Äänestä muiden vastauksista hauskinta. Saat neljä tilaisuutta naurattaa porukkaa.',
+    'Ääni 80 p · Keskinäisestä äänestä 40 lisäpistettä',
     'parcel-wide',
   ],
   chorus: [
-    'Snow Chorus',
-    'What will everyone else say? Type a short answer.',
-    'Five prompts. The host can group similar answers before scoring.',
-    'Largest groups +100 · Other matches +40 · Everyone agrees +150',
+    'Tonttukuoro',
+    'Mitä muut vastaavat? Kirjoita lyhyt vastaus.',
+    'Viisi kysymystä. Pelinvetäjä voi yhdistää samaa tarkoittavat vastaukset ennen pisteytystä.',
+    'Suurin ryhmä 100 p · Muut ryhmät 40 p · Kaikki samaa mieltä 150 p',
     'bauble',
   ],
 }
@@ -50,6 +53,7 @@ document.body.className = tv ? 'tv' : 'phone'
 let socket,
   host = false,
   joinURL = '',
+  secureURL,
   state,
   screenKey,
   retry,
@@ -68,7 +72,7 @@ connect(transmit)
 function network(text, canRetry = true) {
   const n = $('#network')
   n.hidden = !text
-  n.innerHTML = text ? text + (canRetry ? ' <button>Retry</button>' : '') : ''
+  n.innerHTML = text ? text + (canRetry ? ' <button>Yritä uudelleen</button>' : '') : ''
   if (n.querySelector('button')) n.querySelector('button').onclick = open
 }
 function open() {
@@ -102,6 +106,7 @@ function open() {
       screenKey = null
       host = m.host
       joinURL = m.joinURL
+      secureURL = m.secureURL
       if (m.token) localStorage[tokenKey] = m.token
       sentName = ''
     } else if (m.type === 'state') {
@@ -114,16 +119,18 @@ function open() {
     }
   }
   socket.onclose = (e) => {
+    stopPreview?.()
     stopStick()
     winter.pause()
     silenceJump()
     clearInterval(heartbeat)
-    if (e.code === 4001) return network('Playing in another tab.')
+    if (e.code === 4001) return network('Peli on auki toisessa välilehdessä.')
     if (e.code === 4002) {
+      setTilt(false)
       localStorage.removeItem(tokenKey)
       state = null
       showJoin()
-    } else network('Reconnecting…')
+    } else network('Yhdistetään uudelleen…')
     retry = setTimeout(open, 900)
   }
 }
@@ -140,13 +147,13 @@ function showJoin(error = '') {
     stage.innerHTML =
       frame +
       `<div id="entry">${title}${tree()}
-      <form><label class="field"><input aria-label="Enter your name" required autocomplete="nickname" enterkeyhint="go" maxlength="16" placeholder="Enter your name"></label>
-      <button class="action">${chevrons} JOIN GAME ${chevrons}</button>
+      <form><label class="field"><input aria-label="Kirjoita nimesi" required autocomplete="nickname" enterkeyhint="go" maxlength="16" placeholder="Kirjoita nimesi"></label>
+      <button class="action">${chevrons} LIITY PELIIN ${chevrons}</button>
       <div role="alert"></div></form></div>`
     $('#entry form').onsubmit = (e) => {
       e.preventDefault()
       const name = $('#entry input').value.trim()
-      if (!name) return showJoin('Enter your name')
+      if (!name) return showJoin('Kirjoita nimesi')
       if (sentName) return
       sentName = name
       $('#entry button').disabled = true
@@ -163,42 +170,19 @@ const nameOf = (g) => scenes[g][0]
 const sorted = (s) => [...s.players].sort((a, b) => b.score - a.score)
 const rank = (s, p) => 1 + s.players.filter((q) => q.score > p.score).length
 const count = (s) => s.players.filter((p) => p.online).length
-function lobby(s, changed) {
-  if (changed) {
-    const address = esc(joinURL.replace(/^https?:\/\//, ''))
-    stage.innerHTML =
-      frame +
-      `<div class="lobby">${title}${tree()}
-      <img class="qr" src="/qr.svg" alt="Scan to join">
-      <div class="join-text">Join on your phone<strong style="font-size:${Math.min(106, 1130 / address.length)}px">${address}</strong></div>
-      <div class="divider"></div><div class="roster"></div><footer></footer></div>`
-  }
-  const roster = $('.roster')
-  roster.className = 'roster ' + (s.players.length > 6 ? 'many' : s.players.length > 3 ? 'several' : '')
-  roster.style.setProperty('--cols', Math.max(3, Math.ceil(s.players.length / 2)))
-  roster.innerHTML =
-    s.players
-      .map(
-        (
-          p,
-        ) => `<button class="seat ${p.online ? '' : 'offline'}" ${host ? 'data-kick="' + p.id + '" title="Remove player"' : 'disabled'}>
-    ${portrait(p)}<span><small>${badge(p)}${p.online ? '' : ' OFF'}</small><span>${esc(p.name)}</span></span></button>`,
-      )
-      .join('') || '<div class="waiting"><i></i> Waiting for players</div>'
-  $('.lobby footer').innerHTML = s.players.length
-    ? `<span>${count(s)} / 12 connected</span>` + (count(s) ? command('next', 'START GAME ' + chevrons) : '')
-    : ''
-}
+let lobby, lastSingle, stopPreview
+const singleGames = Object.fromEntries(Object.keys(games).map((id) => [id, nameOf(id)]))
 function briefing(s) {
   const [name, goal, how, reward, img] = scenes[s.game]
-  return `<div class="brief"><aside>${s.order
+  const practice = s.mode === 'single'
+  return `<div class="brief"><aside>${practice ? '<small>Yksittäispeli · Harjoitus</small>' : ''}${s.order
     .map(
       (g, i) => `<div class="${s.game === g ? 'current' : ''}"><small>0${i + 1}</small> ${nameOf(g)}</div>`,
     )
-    .join('')}</aside>
+    .join('')}${practice ? command('reset', 'VALITSE PELI', 'outline') : ''}</aside>
     <section><img src="/assets/lobby/${img}.png"><h1>${name}</h1>
     <p>${goal}</p><p>${how}</p><b>${reward}</b>
-    ${count(s) ? command('next', 'LET’S PLAY ' + chevrons) : 'Waiting for players'}</section></div>`
+    ${count(s) ? command('next', 'PELAAMAAN ' + chevrons) : 'Odotetaan pelaajia'}</section></div>`
 }
 function scores(s) {
   const final = s.phase === 'final',
@@ -210,7 +194,7 @@ function scores(s) {
       (p) => `<section class="block" style="--height:${[0, 240, 172, 118][rank(s, p)]}px">
     ${rank(s, p) === 1 ? '<img class="crown" src="/assets/lobby/star.png">' : ''}
     <span>${badge(p)} ${esc(p.name)}</span>${actor(p, true)}
-    <div><strong>#${rank(s, p)}</strong>${p.score} pts</div></section>`,
+    <div><strong>#${rank(s, p)}</strong>${p.score} p</div></section>`,
     )
     .join('')
   const rows = list
@@ -220,23 +204,25 @@ function scores(s) {
     )
     .join('')
   const next = final
-    ? command('reset', 'PLAY AGAIN')
-    : command(
-        'next',
-        s.game === s.order.at(-1)
-          ? 'WINNER CEREMONY'
-          : 'NEXT · ' + nameOf(s.order[s.order.indexOf(s.game) + 1]).toUpperCase(),
-      )
+    ? command('reset', 'PALAA AULAAN')
+    : s.mode === 'single'
+      ? command('next', 'UUDESTAAN') + command('reset', 'VALITSE PELI', 'outline')
+      : command(
+          'next',
+          s.game === s.order.at(-1)
+            ? 'PALKINTOJENJAKO'
+            : 'SEURAAVANA · ' + nameOf(s.order[s.order.indexOf(s.game) + 1]).toUpperCase(),
+        )
   const confetti = Array.from(
     { length: 60 },
     (_, i) =>
       `<i style="left:${(i * 73) % 100}%;animation-delay:-${i * 0.27}s;background:${['#fff', 'var(--gold)', 'var(--lime)'][i % 3]}"></i>`,
   ).join('')
   return `<div class="results">${final ? '<div class="confetti">' + confetti + '</div>' : ''}
-    <div><small>${final ? 'CHRISTMAS FUNTIME' : nameOf(s.game).toUpperCase()}</small>
-    <h1>${final ? (list[0].score === list[1]?.score ? 'Shared victory!' : 'Champion!') : 'Standings'}</h1>
+    <div><small>${final ? modeNames[s.mode].toUpperCase() : nameOf(s.game).toUpperCase()}</small>
+    <h1>${final ? (list[0].score === list[1]?.score ? 'Jaettu voitto!' : 'Voittaja!') : 'Tilanne'}</h1>
     <div class="podium">${blocks}</div></div><div class="rank-list">${rows}</div>
-    <footer>${final ? '' : s.ready.length + ' / ' + count(s) + ' ready'}${next}</footer></div>`
+    <footer>${final ? '' : s.ready.length + ' / ' + count(s) + ' valmiina'}${next}</footer></div>`
 }
 function display(s) {
   const changed = screenKey !== s.round
@@ -247,7 +233,13 @@ function display(s) {
     if (s.game === 'jump') winter.loadJump()
     resize()
   }
-  if (s.phase === 'lobby') return lobby(s, changed)
+  if (s.phase === 'lobby') {
+    if (changed) lobby = createLobby(stage, { joinURL, secureURL, host, transmit, singleGames, lastSingle })
+    lastSingle = null
+    return lobby.update(s)
+  }
+  lobby = null
+  if (s.mode === 'single') lastSingle = s.game
   if (s.phase === 'draw') {
     if (changed) {
       stage.innerHTML = frame + '<div id="world"></div>'
@@ -260,7 +252,7 @@ function display(s) {
       stage.innerHTML =
         frame +
         `<header class="hud"><b>${nameOf(s.game)}</b><span></span>
-      ${command('next', s.game === 'raid' ? 'END FIGHT' : 'SKIP TIMER', 'skip')}</header>
+      ${command('next', s.game === 'raid' ? 'LOPETA OTTELU' : 'OHITA', 'skip')}</header>
       <div id="world"></div><div class="scoreline"></div>`
     const timer = $('.hud span')
     timer.hidden = s.data.until == null
@@ -268,10 +260,10 @@ function display(s) {
     if (timer.dataset.time !== String(s.data.until)) timer.dataset.time = s.data.until
     const strip = $('.scoreline')
     const scores = s.players.map((p) => {
-      if (!p.online) return 'OFF'
+      if (!p.online) return 'POIS'
       if (s.game !== 'raid') return p.score
       const runner = s.data.runners.find((q) => p.id === q.id)
-      return runner?.hp ? runner.points : 'OUT'
+      return runner?.hp ? runner.points : 'ULOS'
     })
     const key = scores.join()
     if (strip.dataset.online !== key) {
@@ -298,12 +290,14 @@ function mobile(s) {
   const p = s.me
   const changed = screenKey !== s.round
   if (changed) {
+    stopPreview?.()
+    stopPreview = null
     stopStick()
     screenKey = s.round
     stage.innerHTML =
       frame +
       `<header class="identity">${portrait(p)}${badge(p)}
-      <span>${esc(p.name)}</span><small>Online</small></header><div id="device"></div>`
+      <span>${esc(p.name)}</span><small>${location.protocol === 'https:' ? 'HTTPS' : 'Paikalla'}</small></header><div id="device"></div>`
   }
   const root = $('#device')
   if (games[s.game] === winter && !s.watching && ['brief', 'countdown', 'playing'].includes(s.phase))
@@ -312,16 +306,20 @@ function mobile(s) {
   if (s.phase === 'draw') return draw.phone(root, s, nameOf)
   if (s.phase === 'playing' && !s.watching) return games[s.game].phone(root, s)
   let body
-  if (s.phase === 'lobby')
-    body = `${actor(p, true)}<h1>You're in!</h1><p>Look at the TV</p><button id="leave">Leave game</button>`
-  else if (s.phase === 'countdown') body = '<div class="countdown">' + clock(s.until) + '</div>'
+  if (s.phase === 'lobby') {
+    // Roster changes must not interrupt a pending permission prompt or calibration.
+    if (!changed) return
+    const preview = window.isSecureContext ? '<div id="lobby-tilt"></div>' : ''
+    body = `${actor(p, true)}<h1>Olet mukana!</h1><p>Katso telkkaria</p>${preview}<button id="leave">Poistu pelistä</button>`
+  } else if (s.phase === 'countdown') body = '<div class="countdown">' + clock(s.until) + '</div>'
   else if (s.phase === 'brief')
-    body = `<h1>${nameOf(s.game)}</h1><p>${scenes[s.game][1]}</p>${['raid', 'quiz'].includes(s.game) ? '<img class="pad-demo" src="/assets/ui/stick-base.png" alt="Joystick">' : ''}<small>Get ready · Watch the TV</small>`
-  else if (s.watching) body = '<h2>Look at the TV</h2><p>You’ll join the next round.</p>'
+    body = `<h1>${nameOf(s.game)}</h1><p>${scenes[s.game][1]}</p>${['raid', 'quiz'].includes(s.game) ? '<img class="pad-demo" src="/assets/ui/stick-base.png" alt="Ohjaussauva">' : ''}<small>Valmistaudu · Katso telkkaria</small>`
+  else if (s.watching) body = '<h2>Katso telkkaria</h2><p>Pääset mukaan seuraavalla kierroksella.</p>'
   else
-    body = `${portrait(p)}<h1>${s.phase === 'final' ? 'Rank #' + rank(s, p) : '+' + (s.points[p.id] || 0)}</h1>
-    <p>${p.score} points total</p>${s.phase === 'final' ? (rank(s, p) === 1 ? 'You won!' : 'Merry Christmas!') : s.ready.includes(p.id) ? '<b>Ready · Watch the TV</b>' : '<button class="action" data-act="ready">READY</button>'}`
+    body = `${portrait(p)}<h1>${s.phase === 'final' ? 'Sija ' + rank(s, p) : '+' + (s.points[p.id] || 0)}</h1>
+    <p>${p.score} pistettä yhteensä</p>${s.phase === 'final' ? (rank(s, p) === 1 ? 'Voitit!' : 'Hyvää joulua!') : s.ready.includes(p.id) ? '<b>Valmis · Katso telkkaria</b>' : '<button class="action" data-act="ready">VALMIS</button>'}`
   root.innerHTML = '<div class="personal">' + body + '</div>'
+  if ($('#lobby-tilt')) stopPreview = lobbyTilt($('#lobby-tilt'))
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button')
@@ -329,24 +327,35 @@ document.addEventListener('click', (e) => {
   if (b.id === 'leave') transmit({ type: 'leave' })
   if (!host) return
   const { kick, host: action } = b.dataset
-  if (kick && confirm('Remove ' + kick + ' from this lobby?'))
+  if (kick && confirm('Poistetaanko pelaaja ' + kick + ' aulasta?'))
     transmit({ type: 'host', action: 'remove', id: kick })
   if (action) {
     if (
       state.phase === 'playing' &&
       state.game === 'raid' &&
-      !confirm('End the fight and keep points earned so far?')
+      !confirm('Lopetetaanko ottelu ja pidetään tähän asti saadut pisteet?')
     )
       return
     transmit({ type: 'host', action })
   }
 })
 document.addEventListener('keydown', (e) => {
-  if (!host || !state || e.repeat || e.target.closest('button')) return
-  unlock()
-  if (e.key === 'Enter' && ['lobby', 'draw', 'brief', 'results'].includes(state.phase))
+  if (!state || e.repeat) return
+  if (host) unlock()
+  if (lobby) return lobby.key(e)
+  if (!host) return
+  if (e.key === 'Escape' && state.mode === 'single') {
+    if (
+      ['brief', 'results'].includes(state.phase) ||
+      confirm('Lopetetaanko harjoitus ja valitaan toinen peli?')
+    )
+      transmit({ type: 'host', action: 'reset' })
+    return
+  }
+  if (e.target.closest('button')) return
+  if (e.key === 'Enter' && ['draw', 'brief', 'results'].includes(state.phase))
     transmit({ type: 'host', action: 'next' })
-  if (e.key === 'Escape' && state.phase !== 'lobby' && confirm('Reset scores and return to the lobby?'))
+  if (e.key === 'Escape' && state.phase !== 'lobby' && confirm('Nollataanko pisteet ja palataan aulaan?'))
     transmit({ type: 'host', action: 'reset' })
 })
 if (tv) {
@@ -356,7 +365,7 @@ if (tv) {
     if (e.key.toLowerCase() !== 'm' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
     clearTimeout(mutedNotice)
     if (!$('#sound')) stage.insertAdjacentHTML('beforeend', '<div id="sound" role="status"></div>')
-    $('#sound').textContent = toggle() ? 'Sound off' : 'Sound on'
+    $('#sound').textContent = toggle() ? 'Äänet pois' : 'Äänet päällä'
     mutedNotice = setTimeout(() => $('#sound')?.remove(), 1500)
   })
 }

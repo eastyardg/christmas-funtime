@@ -268,7 +268,7 @@ function arena(c, d, time) {
     const crown = occupants.length === 1 ? occupants[0] : null
     label(
       c,
-      crown ? crown.id + ' +' + crown.hold * 5 : occupants.length ? 'FIGHT' : 'SUMMIT',
+      crown ? crown.id + ' +' + crown.hold * 5 : occupants.length ? 'TAISTELU' : 'HUIPPU',
       440,
       161,
       color,
@@ -301,7 +301,7 @@ function arena(c, d, time) {
     })
   } else {
     glow(c, 440, 92, 56, '#ffcc38fa')
-    label(c, 'ENTER', 440, 64, '#acff4b', 17)
+    label(c, 'SISÄÄN', 440, 64, '#acff4b', 17)
   }
   icon(c, d.hasKey ? 'key' : 'lock', 440, 83)
   for (const s of d.shots) {
@@ -396,7 +396,7 @@ function render(root) {
 export function tv(root, s) {
   if (!root.raid) {
     root.innerHTML =
-      '<canvas class="raid-field" width="1760" height="824" aria-label="Battle on the snowy slope below the summit cabin"></canvas><div class="raid-ribbon"><span></span><b></b></div>'
+      '<canvas class="raid-field" width="1760" height="824" aria-label="Taistelu lumisella mökkirinteellä"></canvas><div class="raid-ribbon"><span></span><b></b></div>'
     const sprites = {}
     root.raid = {
       ctx: root.querySelector('canvas').getContext('2d', { alpha: false }),
@@ -420,27 +420,27 @@ export function tv(root, s) {
   const count = d.runners.filter((p) => p.hp).length
   ribbon.firstChild.textContent = d.survivor
     ? d.hasKey
-      ? 'Key found! Return to the cabin door and tap ENTER.'
-      : 'Find the key in a gold gift. Stand next to it and tap OPEN.'
+      ? 'Avain löytyi! Palaa mökin ovelle ja paina SISÄÄN.'
+      : 'Avain on kultaisessa lahjassa. Mene viereen ja paina AVAA.'
     : d.radius < 448
-      ? 'Stay inside the blue ring. Kick rivals into the storm!'
-      : 'Run over gifts to equip. Hold the summit alone for 5 pts/sec.'
-  ribbon.lastChild.textContent = d.survivor ? d.survivor + ' · Last standing' : count + ' standing'
+      ? 'Pysy sinisen kehän sisällä. Potkaise muut myrskyyn!'
+      : 'Kerää lahjoja juoksemalla niiden yli. Yksin huipulla saat 5 p/s.'
+  ribbon.lastChild.textContent = d.survivor ? d.survivor + ' · Viimeinen jäljellä' : count + ' jäljellä'
   render(root)
 }
 
 export function phone(root, { data: d }) {
   if (d.out) {
     root.innerHTML =
-      '<div class="raid-done"><h2>Knocked out!</h2><p>' +
+      '<div class="raid-done"><h2>Putosit!</h2><p>' +
       d.points +
-      ' pts · Watch the TV</p>' +
+      ' p · Katso telkkaria</p>' +
       clock(d.until) +
       '</div>'
     return
   }
-  const equipment = { snow: 'Snowballs', gun: 'Gun', axe: 'Axe' }[d.weapon]
-  const item = equipment ? equipment + (d.ammo ? ' × ' + d.ammo : '') : d.hasKey ? 'Cabin key' : 'Key hunt'
+  const equipment = { snow: 'Lumipallot', gun: 'Ase', axe: 'Kirves' }[d.weapon]
+  const item = equipment ? equipment + (d.ammo ? ' × ' + d.ammo : '') : d.hasKey ? 'Mökin avain' : 'Avaimen etsintä'
   const health = '♥'.repeat(d.hp) + '♡'.repeat(maxHP - d.hp)
   controller(root, {
     cue: d.cue,
@@ -454,7 +454,7 @@ export function phone(root, { data: d }) {
       item +
       ' · ' +
       d.points +
-      ' pts</div></div>',
+      ' p</div></div>',
   })
   root.querySelector('.main-pad').classList.toggle('cooling', !!d.cooling)
   root.querySelector('.alt-pad').classList.toggle('cooling', !!d.kicking)

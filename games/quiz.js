@@ -1,7 +1,7 @@
 import { questions } from './questions.js'
 
-const TAP_MS = 16_000
-const ARENA_MS = 20_000
+const TAP_SECONDS = 16
+const ARENA_SECONDS = 20
 const REVEAL_MS = 5_000
 const POINTS = 100
 const SPEED = 430
@@ -29,7 +29,8 @@ export function create(players, now) {
   function begin(time) {
     question = questions[index]
     reveal = false
-    until = time + (question.arena ? ARENA_MS : TAP_MS)
+    const seconds = question.arena ? ARENA_SECONDS : (question.seconds ?? TAP_SECONDS)
+    until = time + seconds * 1000
     players.forEach((p, i) => states.set(p.id, spawn(i, players.length)))
   }
 
@@ -101,7 +102,11 @@ export function create(players, now) {
       reveal,
       points: POINTS,
     }
-    if (reveal) data.correct = question.correct
+    if (question.picture) data.picture = question.picture
+    if (reveal) {
+      data.correct = question.correct
+      if (question.explanation) data.explanation = question.explanation
+    }
     if (id !== null) {
       data.choice = states.get(id)?.choice ?? null
       return data

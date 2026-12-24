@@ -186,12 +186,16 @@ function sprite(grid) {
 
 const games = Object.keys(symbols)
 const tiles = Object.values(symbols).map(sprite)
+export function gameIcon(game) {
+  return `<img alt="" src="${tiles[games.indexOf(game)].toDataURL()}">`
+}
+
 function draw(root, s, nameOf) {
   if (root.firstElementChild?.dataset.draw === String(s.until)) return
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   root.innerHTML = `<section class="game-draw" data-draw="${s.until}">
     <div class="draw-machine">
-      <h1><i></i>Game Draw<i></i></h1>
+      <h1><i></i>Peliarvonta<i></i></h1>
       <div class="draw-case">
         <div class="draw-lever" aria-hidden="true"></div>
         <div class="draw-slots">${s.order
@@ -205,7 +209,7 @@ function draw(root, s, nameOf) {
           .join('')}
         </div>
       </div>
-      <div class="draw-message" aria-live="polite">Rolling the games…</div>
+      <div class="draw-message" aria-live="polite">Arvotaan pelejä…</div>
     </div>
   </section>`
   const machine = root.firstElementChild
@@ -236,7 +240,7 @@ function draw(root, s, nameOf) {
     if (rolling) requestAnimationFrame(frame)
     else {
       machine.classList.add('complete')
-      machine.querySelector('.draw-message').textContent = 'Up first · ' + nameOf(s.order[0])
+      machine.querySelector('.draw-message').textContent = 'Ensimmäisenä · ' + nameOf(s.order[0])
     }
   }
   frame()

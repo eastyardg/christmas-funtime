@@ -1,3 +1,5 @@
+import { coursePoint, lapLength, mapHalf } from './trail.js'
+export { coursePoint } from './trail.js'
 import { pine, cabin, lamp, sky, label } from './art.js'
 
 const horizon = 110
@@ -56,7 +58,7 @@ function projector(t) {
     const p = coursePoint(at)
     const curve = (p.x - origin.x) * rightX + (p.y - origin.y) * rightY
     const x = 440 + 52 * Math.tanh(curve / 145)
-    const w = 318 * scale
+    const w = 380 * scale
     return { x, y, scale, w, left: x - w / 2, right: x + w / 2 }
   }
 }
@@ -66,13 +68,12 @@ function surface(c, t, section) {
     const h = 380 - y
     const at = t + h / (99 - 0.13 * h)
     const s = section(at)
-    // Raised snow banks with lit shoulders and red-white course edging.
+    // Raised powder shoulders.
     const bank = 27 + 63 * s.scale
     box(c, '#47739a', s.left - bank, y, s.w + 2 * bank, 2)
     box(c, '#97cce5', s.left - bank + 13, y, s.w + 2 * bank - 26, 2)
     box(c, '#e4fbff', s.left - 22, y, s.w + 44, 2)
-    box(c, Math.floor(at * 5) % 2 ? '#f2394c' : '#fff', s.left - 7, y, s.w + 14, 2)
-    box(c, '#5286ab', s.left, y, s.w, 2)
+
     box(c, '#afdbee', s.left + 3, y, s.w - 6, 2)
     box(c, '#caedfa', s.left + s.w * 0.12, y, s.w * 0.74, 2)
   }
@@ -81,15 +82,6 @@ function surface(c, t, section) {
     const s = section(i / 68)
     const frac = ((i * 397 + 51000) % 509) / 509
     box(c, i % 3 ? '#ffffffbd' : '#77b4d880', s.left + frac * s.w, s.y, 3, i % 2 ? 1 : 4)
-  }
-  // Stepped tracks in the snow make speed visible at the edges of each lane.
-  for (let i = Math.floor((t - 0.55) * 13); i < (t + 4.2) * 13; i++) {
-    const s = section(i / 13)
-    for (const sign of [-1, 1]) {
-      const x = s.x + sign * 0.42 * s.w
-      box(c, '#8fc0db', x, s.y, 2, 4 * s.scale)
-      box(c, '#dcfaff', x + 3, s.y, 2, 4 * s.scale)
-    }
   }
 }
 
@@ -226,7 +218,7 @@ export function drawPhone(ctx, course, player) {
   surface(c, t, section)
   shoulders(c, t, section)
   const line = course.lap * course.lapLength
-  if (line - t < 4.2) finishLine(c, section(line), line === finish ? 'FINISH' : 'LAP 2')
+  if (line - t < 4.2) finishLine(c, section(line), line === finish ? 'MAALI' : 'KRS ' + (course.lap + 1))
   for (const g of gates.slice().reverse()) {
     gate(c, section(g.at), g.x, radius, g.at <= t ? marks.at(-1) : '')
   }
@@ -240,82 +232,13 @@ export function drawPhone(ctx, course, player) {
   ctx.save()
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(phoneFrame, 0, 0, 400, 320)
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < course.totalGates; i++) {
     const mark = marks[i]
     box(ctx, mark === '+' ? lime : mark === '-' ? '#ff606e' : '#7188ae', 12 + i * 12, 12, 9, 8)
   }
-  label(ctx, 'LAP ' + course.lap + '/2', 390, 15, '#fff', 16, 'right')
-  if (recent) label(ctx, boost ? 'BOOST!' : 'MISSED', 200, 21, boost ? gold : '#ff8583', 18)
+  label(ctx, 'KRS ' + course.lap + '/' + course.laps, 390, 15, '#fff', 16, 'right')
+  if (recent) label(ctx, boost ? 'VAUHTIA!' : 'OHI', 200, 21, boost ? gold : '#ff8583', 18)
   ctx.restore()
-}
-
-// Catmull–Rom centreline, resampled by arc length. Distance uses the
-// server's cruising seconds, so the phone camera and TV share every bend.
-const knots = [
-  [106, 211],
-  [123, 123],
-  [208, 77],
-  [353, 105],
-  [487, 74],
-  [681, 82],
-  [780, 138],
-  [775, 254],
-  [696, 333],
-  [547, 323],
-  [422, 344],
-  [304, 313],
-  [179, 331],
-  [108, 282],
-]
-const samples = []
-for (let i = 0; i < knots.length * 64; i++) {
-  const u = (i % 64) / 64
-  const indices = [-1, 0, 1, 2].map((j) => knots[(Math.floor(i / 64) + j + knots.length) % knots.length])
-  const [x, y] = [0, 1].map((axis) => {
-    const [a, b, c, d] = indices.map((p) => p[axis])
-    return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * b - a - 3 * c + d)))
-  })
-  samples.push({ x, y })
-}
-const arc = []
-let circumference = 0
-for (let i = 0; i <= samples.length; i++) {
-  // Smooth the tightest bends so even the inner verge travels forward.
-  let x = 0,
-    y = 0
-  for (let k = -18; k <= 18; k++) {
-    const p = samples[(samples.length + i + k) % samples.length]
-    x += p.x / 37
-    y += p.y / 37
-  }
-  if (i) circumference += Math.hypot(x - arc[i - 1].x, y - arc[i - 1].y)
-  arc.push({ x, y, d: circumference })
-}
-for (let i = 0; i < arc.length; i++) {
-  const p = arc[(samples.length + i - 1) % samples.length]
-  const q = arc[(i + 1) % samples.length]
-  arc[i].angle = Math.atan2(q.y - p.y, q.x - p.x)
-}
-
-export function coursePoint(t, x = 0) {
-  const d = ((((t % 12) + 12) % 12) * circumference) / 12
-  let i = 0,
-    j = arc.length - 1
-  while (j - i > 1) {
-    const m = (i + j) >> 1
-    if (arc[m].d <= d) i = m
-    else j = m
-  }
-  const a = arc[i],
-    b = arc[j]
-  const u = (d - a.d) / (b.d - a.d)
-  const delta = b.angle - a.angle
-  const angle = a.angle + u * Math.atan2(Math.sin(delta), Math.cos(delta))
-  return {
-    x: a.x + (b.x - a.x) * u - 46 * x * Math.sin(angle),
-    y: a.y + (b.y - a.y) * u + 46 * x * Math.cos(angle),
-    angle,
-  }
 }
 
 // TV overhead map. All racers follow the same course; players can spot
@@ -323,7 +246,7 @@ export function coursePoint(t, x = 0) {
 function road(c, color, width, offset = 0, dash = []) {
   c.beginPath()
   for (let i = 0; i < 480; i++) {
-    const { x, y } = coursePoint(i / 40, offset)
+    const { x, y } = coursePoint((i * lapLength) / 480, offset)
     if (i) c.lineTo(x, y)
     else c.moveTo(x, y)
   }
@@ -347,7 +270,7 @@ function finishChecks(c) {
 
 function overheadGate(c, g, radius) {
   const p = coursePoint(g.at, g.x)
-  const half = Math.round(46 * radius)
+  const half = Math.round(mapHalf * radius)
   c.save()
   c.translate(p.x, p.y)
   c.rotate(p.angle + Math.PI / 2)
@@ -438,36 +361,18 @@ function map(data) {
     [692, 224, 43],
   ])
     pine(c, x, y, h)
-  road(c, '#254563ab', 132)
-  road(c, '#80b3d5', 123)
-  road(c, '#ecffff', 114)
-  road(c, '#e83b51', 106)
-  road(c, '#fff7dd', 106, 0, [13, 13])
-  road(c, '#385879', 96)
-  road(c, '#b3def0', 92)
-  road(c, '#d7f0fc', 76)
-  for (const edge of [-0.8, -0.25, 0.25, 0.8]) road(c, '#93c4df91', 2, edge, [9, 3])
+  road(c, '#729ac5', 2 * mapHalf + 23)
+  road(c, '#eefaff', 2 * mapHalf + 14)
+  road(c, '#c2dff4', 2 * mapHalf)
+  road(c, '#b0d5ed', 1.62 * mapHalf)
   for (let i = 0; i < 1400; i++) {
-    const p = coursePoint(random() * 12, random() * 1.9 - 0.95)
+    const p = coursePoint(random() * lapLength, random() * 1.9 - 0.95)
     box(c, i % 3 ? '#ffffffa8' : '#6da4c34c', p.x, p.y, (i % 2) + 1, 2)
-  }
-  // White directional chevrons around the straights.
-  for (let i = 0; i < 12; i++) {
-    const p = coursePoint(i + 0.65)
-    c.save()
-    c.translate(p.x, p.y)
-    c.rotate(p.angle + Math.PI / 2)
-    for (const dir of [-1, 1])
-      for (let j = 0; j < 4; j++) {
-        box(c, '#77abc7', j * dir * 3 - 2, j * 2, 5, 5)
-        box(c, '#fff', j * dir * 3 - 2, j * 2, 5, 3)
-      }
-    c.restore()
   }
   finishChecks(c)
   for (const g of data.gates) if (g.at < data.lapLength) overheadGate(c, g, data.radius)
   for (let i = 0; i < 22; i++) {
-    const p = coursePoint((12 * i) / 22, -1.26)
+    const p = coursePoint((lapLength * i) / 22, -1.26)
     lamp(c, p.x, p.y, 25)
   }
   for (const x of [393, 519]) {
@@ -485,7 +390,7 @@ function positions(data, players) {
   const placed = []
   for (const rider of data.riders) {
     const player = players.find((p) => p.id === rider.id)
-    const t = Math.min(data.elapsed + rider.lead, data.finish)
+    const t = Math.min(rider.t, data.finish)
     const p = coursePoint(t, rider.x)
     // Keep tied riders visible. Only the display offsets crowded sprites;
     // the true gate crossing is always evaluated by the race simulation.
@@ -506,18 +411,18 @@ function positions(data, players) {
 
 function raceHud(c, data, racers) {
   box(c, '#06162b', 0, 404, 880, 38)
-  label(c, 'HEAT ' + data.heat + ' / ' + data.heats, 458, 213, gold, 20)
+  label(c, 'ERÄ ' + data.heat + ' / ' + data.heats, 458, 213, gold, 20)
   const w = Math.min(260, 880 / racers.length)
   racers.forEach(({ player, rider }, i) => {
     const x = Math.floor(440 + (i - (racers.length - 1) / 2) * w)
-    const caption = !player.online ? 'OFFLINE' : rider.done ? 'DONE' : 'LAP ' + rider.lap + '/' + data.laps
+    const caption = !player.online ? 'POIS' : rider.done ? 'MAALI' : 'KRS ' + rider.lap + '/' + data.laps
     label(c, rider.id, x - 102, 423, player.color, 17, 'left')
     label(c, caption, x - 62, 423, '#fff', 15, 'left')
     for (let k = 0; k < data.gates.length; k++) {
       const mark = rider.marks[k]
-      const a = x + 10 + k * 9 + (k >= 5 ? 4 : 0)
-      box(c, mark === '+' ? lime : mark === '-' ? '#ff646c' : '#466482', a, 418, 7, 11)
-      if (mark === '-') box(c, ink, a + 1, 422, 5, 2)
+      const a = x + 6 + k * 6 + Math.floor(k / 5) * 4
+      box(c, mark === '+' ? lime : mark === '-' ? '#ff646c' : '#466482', a, 418, 5, 11)
+      if (mark === '-') box(c, ink, a + 1, 422, 3, 2)
     }
   })
 }
