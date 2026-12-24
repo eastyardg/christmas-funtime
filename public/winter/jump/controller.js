@@ -36,7 +36,7 @@ export function jumpController(post) {
     device.querySelector('.jump-note').textContent = {
       active: 'Pidä puhelin vakaana alussa. Tasapainoile kallistamalla.',
       waiting: 'Pidä puhelinta mukavassa asennossa.',
-      touch: 'Ohjaa ilmassa vetämällä tai kallistamalla.',
+      touch: 'Ohjaa vetämällä tai ota kallistus käyttöön.',
       unavailable: window.isSecureContext
         ? 'Ei liiketietoja. Ohjaa vetämällä.'
         : 'Kallistus vaatii HTTPS:n. Ohjaa vetämällä.',
@@ -221,8 +221,8 @@ export function jumpController(post) {
           : 'Mäkihyppy'
     tag.textContent = turn.toUpperCase()
     if (mode === 'brief' || mode === 'countdown') {
-      title.textContent = 'Pidä pohjassa, vapauta vihreällä'
-      hint.textContent = 'Katso TV:tä. Pidä puhelin vakaana lennon aikana.'
+      title.textContent = 'Pidä pohjassa, irrota vihreällä!'
+      hint.textContent = 'Hyppää omalla vuorollasi. Tasapainoile lennossa ja suorista ennen alastuloa.'
     } else if (mode === 'watch') {
       const name = playerName(s.players, d.id)
       title.textContent = d.next === s.me.id ? 'Olet seuraavana' : name + ' hyppää'
@@ -241,7 +241,9 @@ export function jumpController(post) {
           : d.phase === 'TakeoffExtension'
             ? 'Ponnistus'
             : 'Irrota vihreällä'
-      hint.textContent = ready ? 'Pidä puhelinta mukavassa asennossa.' : Math.round(a.speed * 3.6) + ' km/h'
+      hint.textContent = ready
+        ? 'Paina painiketta, niin lähdet liikkeelle.'
+        : Math.round(a.speed * 3.6) + ' km/h'
       hold.querySelector('b').textContent = ready
         ? 'PIDÄ POHJASSA'
         : a.green
@@ -250,7 +252,7 @@ export function jumpController(post) {
             ? 'HYPPÄÄ'
             : 'PIDÄ'
       hold.querySelector('span').textContent = ready
-        ? 'Odota vihreää'
+        ? 'Irrota vasta vihreällä'
         : 'Valmius ' + Math.round(a.charge * 100) + ' %'
       find('.jump-rail').hidden = ready
       if (!ready) readyBar(find('.jump-rail'), a)

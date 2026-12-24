@@ -33,7 +33,7 @@ export function tv(root, s) {
   })
   const title = showing ? 'POSTI AVATTU' : 'ÄÄNESTÄ HAUSKINTA'
   const hint = showing
-    ? 'Äänestä 80 p · Keskinäisestä äänestä 40 lisäpistettä'
+    ? 'Jokainen ääni tuo 80 p · Jos äänestitte toisianne, saatte kumpikin 40 lisäpistettä.'
     : votes(data.count) + ' · Valitse numero puhelimella'
   board(root, data, title, tiles, hint)
 }
@@ -47,7 +47,7 @@ export function phone(root, { data }) {
       ? locked('Vastaus lähetetty', data.reply)
       : `
       ${question(data)}
-      <p>Lähetä vastaus napauttamalla</p>
+      <p>Napauta hauskinta korttia</p>
       <div class="mail-hand">
         ${data.hand?.map((text, i) => `<button data-act="play" data-value="${i}">${esc(text)}</button>`).join('') ?? ''}
       </div>`
@@ -56,7 +56,7 @@ export function phone(root, { data }) {
   } else if (data.entries?.length === 1 && data.mine === 0) {
     body = locked('Vain sinä vastasit')
   } else {
-    body = `${question(data)}<p>Äänestä valitsemalla numero</p>
+    body = `${question(data)}<p>Katso kortit TV:stä ja napauta suosikkisi numeroa.</p>
       <div class="mail-votes">
         ${
           data.entries

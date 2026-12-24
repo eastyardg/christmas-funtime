@@ -17,30 +17,30 @@ const scenes = {
   ...winter.scenes,
   raid: [
     'Kukkulan kuningas',
-    'Selviä viimeisenä, etsi avain ja avaa mökin ovi.',
-    'Kerää lahjoista elämää ja aseita. Iske lähintä vastustajaa tai potkaise hänet alas. Pysy kehän sisällä.',
-    'Huipulla yksin 5 p/s · Pudotus 40 p · Mökki 350 p',
+    'Ohjaa sauvalla lahjojen yli. Ase tähtää lähimpään vastustajaan. Potkaise muut ulos kehästä!',
+    'Kun muut ovat pudonneet, etsi avain kultaisista lahjoista ja avaa mökin ovi.',
+    'Yksin huipulla 5 p/s · Pudotus 40 p · Mökki 350 p',
     'parcel-tall',
   ],
   quiz: [
     modeNames.quiz,
-    'Lukitse vastaus napauttamalla. Katso kuvavihje TV:stä tai puhelimesta.',
-    'Kun näet pelialueen, ohjaa hahmosi oikeaan kulmaan. Pysy siellä ajan loppuun asti.',
-    'Oikeasta vastauksesta saa 100 pistettä.',
+    'Seuraa kelloa! Napauta vastausta puhelimella. Valinta lukittuu heti.',
+    'Kun näet ohjaussauvan, ohjaa hahmosi TV:ssä oikeaan kulmaan. Pysy siellä ajan loppuun asti.',
+    'Oikea vastaus 100 p',
     'star',
   ],
   cards: [
     'Rekiposti',
-    'Valitse lauseelle hauskin loppu.',
-    'Äänestä muiden vastauksista hauskinta. Saat neljä tilaisuutta naurattaa porukkaa.',
-    'Ääni 80 p · Keskinäisestä äänestä 40 lisäpistettä',
+    'Täydennä lause napauttamalla hauskinta korttia. Saat neljä korttia joka kierroksella.',
+    'Lue vastaukset TV:stä. Äänestä toisen pelaajan korttia napauttamalla sen numeroa.',
+    '4 kierrosta · Ääni 80 p · Jos äänestätte toisianne, kumpikin saa 40 lisäpistettä.',
     'parcel-wide',
   ],
   chorus: [
     'Tonttukuoro',
-    'Mitä muut vastaavat? Kirjoita lyhyt vastaus.',
-    'Viisi kysymystä. Pelinvetäjä voi yhdistää samaa tarkoittavat vastaukset ennen pisteytystä.',
-    'Suurin ryhmä 100 p · Muut ryhmät 40 p · Kaikki samaa mieltä 150 p',
+    'Arvaa porukan suosituin vastaus. Kirjoita enintään 24 merkkiä ja paina LUKITSE.',
+    'Saat pisteitä, jos joku vastaa samoin. Pelinvetäjä voi yhdistää samaa tarkoittavat vastaukset.',
+    '5 kysymystä · Suurin ryhmä 100 p · Muut ryhmät 40 p · Kaikki samaa mieltä 150 p',
     'bauble',
   ],
 }
@@ -54,6 +54,8 @@ let socket,
   host = false,
   joinURL = '',
   secureURL,
+  wifiDetails,
+  quizCount,
   state,
   screenKey,
   retry,
@@ -79,7 +81,7 @@ function open() {
   clearTimeout(retry)
   clearInterval(heartbeat)
   if (socket) {
-    socket.onclose = socket.onmessage = null
+    socket.onopen = socket.onclose = socket.onmessage = null
     socket.close()
   }
   socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws')
@@ -107,6 +109,8 @@ function open() {
       host = m.host
       joinURL = m.joinURL
       secureURL = m.secureURL
+      wifiDetails = m.wifiDetails
+      quizCount = m.quizCount
       if (m.token) localStorage[tokenKey] = m.token
       sentName = ''
     } else if (m.type === 'state') {
@@ -121,7 +125,9 @@ function open() {
   socket.onclose = (e) => {
     stopPreview?.()
     stopStick()
-    winter.pause()
+    // Drop timers, sensor listeners and the 3D view even if the server has
+    // restarted and the next connection will need a fresh player name.
+    winter.stop()
     silenceJump()
     clearInterval(heartbeat)
     if (e.code === 4001) return network('Peli on auki toisessa välilehdessä.')
@@ -172,6 +178,7 @@ const rank = (s, p) => 1 + s.players.filter((q) => q.score > p.score).length
 const count = (s) => s.players.filter((p) => p.online).length
 let lobby, lastSingle, stopPreview
 const singleGames = Object.fromEntries(Object.keys(games).map((id) => [id, nameOf(id)]))
+const guideSteps = (first, second) => `<ol class="guide-steps"><li>${first}</li><li>${second}</li></ol>`
 function briefing(s) {
   const [name, goal, how, reward, img] = scenes[s.game]
   const practice = s.mode === 'single'
@@ -180,8 +187,8 @@ function briefing(s) {
       (g, i) => `<div class="${s.game === g ? 'current' : ''}"><small>0${i + 1}</small> ${nameOf(g)}</div>`,
     )
     .join('')}${practice ? command('reset', 'VALITSE PELI', 'outline') : ''}</aside>
-    <section><img src="/assets/lobby/${img}.png"><h1>${name}</h1>
-    <p>${goal}</p><p>${how}</p><b>${reward}</b>
+    <section><img src="/assets/lobby/${img}.png" alt=""><h1>${name}</h1>
+    ${guideSteps(goal, how)}<b>${reward}</b>
     ${count(s) ? command('next', 'PELAAMAAN ' + chevrons) : 'Odotetaan pelaajia'}</section></div>`
 }
 function scores(s) {
@@ -191,7 +198,7 @@ function scores(s) {
   if (podium.length > 1) [podium[0], podium[1]] = [podium[1], podium[0]]
   const blocks = podium
     .map(
-      (p) => `<section class="block" style="--height:${[0, 240, 172, 118][rank(s, p)]}px">
+      (p) => `<section class="block" style="--height:${[0, 240, 186, 144][rank(s, p)]}px">
     ${rank(s, p) === 1 ? '<img class="crown" src="/assets/lobby/star.png">' : ''}
     <span>${badge(p)} ${esc(p.name)}</span>${actor(p, true)}
     <div><strong>#${rank(s, p)}</strong>${p.score} p</div></section>`,
@@ -234,7 +241,17 @@ function display(s) {
     resize()
   }
   if (s.phase === 'lobby') {
-    if (changed) lobby = createLobby(stage, { joinURL, secureURL, host, transmit, singleGames, lastSingle })
+    if (changed)
+      lobby = createLobby(stage, {
+        joinURL,
+        secureURL,
+        wifiDetails,
+        quizCount,
+        host,
+        transmit,
+        singleGames,
+        lastSingle,
+      })
     lastSingle = null
     return lobby.update(s)
   }
@@ -257,7 +274,8 @@ function display(s) {
     const timer = $('.hud span')
     timer.hidden = s.data.until == null
     if (host) $('.hud .skip').hidden = s.data.phase === 'judge'
-    if (timer.dataset.time !== String(s.data.until)) timer.dataset.time = s.data.until
+    if (timer.hidden) delete timer.dataset.time
+    else if (timer.dataset.time !== String(s.data.until)) timer.dataset.time = s.data.until
     const strip = $('.scoreline')
     const scores = s.players.map((p) => {
       if (!p.online) return 'POIS'
@@ -271,7 +289,7 @@ function display(s) {
       strip.innerHTML = s.players
         .map(
           (p, i) =>
-            `<div class="${p.online ? '' : 'offline'}">${badge(p)}<span>${esc(p.name)}</span>${scores[i]}</div>`,
+            `<div class="${p.online ? '' : 'offline'}">${badge(p)}<span>${esc(p.name)}</span><strong>${scores[i]}</strong></div>`,
         )
         .join('')
     }
@@ -312,9 +330,11 @@ function mobile(s) {
     const preview = window.isSecureContext ? '<div id="lobby-tilt"></div>' : ''
     body = `${actor(p, true)}<h1>Olet mukana!</h1><p>Katso telkkaria</p>${preview}<button id="leave">Poistu pelistä</button>`
   } else if (s.phase === 'countdown') body = '<div class="countdown">' + clock(s.until) + '</div>'
-  else if (s.phase === 'brief')
-    body = `<h1>${nameOf(s.game)}</h1><p>${scenes[s.game][1]}</p>${['raid', 'quiz'].includes(s.game) ? '<img class="pad-demo" src="/assets/ui/stick-base.png" alt="Ohjaussauva">' : ''}<small>Valmistaudu · Katso telkkaria</small>`
-  else if (s.watching) body = '<h2>Katso telkkaria</h2><p>Pääset mukaan seuraavalla kierroksella.</p>'
+  else if (s.phase === 'brief') {
+    const [name, first, second, reward] = scenes[s.game]
+    body = `<section class="phone-brief"><h1>${name}</h1>${guideSteps(first, second)}
+      <strong>${reward}</strong><small>Odota lähtölaskentaa</small></section>`
+  } else if (s.watching) body = '<h2>Katso telkkaria</h2><p>Pääset mukaan seuraavalla kierroksella.</p>'
   else
     body = `${portrait(p)}<h1>${s.phase === 'final' ? 'Sija ' + rank(s, p) : '+' + (s.points[p.id] || 0)}</h1>
     <p>${p.score} pistettä yhteensä</p>${s.phase === 'final' ? (rank(s, p) === 1 ? 'Voitit!' : 'Hyvää joulua!') : s.ready.includes(p.id) ? '<b>Valmis · Katso telkkaria</b>' : '<button class="action" data-act="ready">VALMIS</button>'}`

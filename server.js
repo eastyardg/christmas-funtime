@@ -1,13 +1,16 @@
 import { createServer } from 'node:http'
 import { createServer as createSecureServer } from 'node:https'
 import { wifiTLS } from './tools/wifi-tls.js'
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
+import { parseEnv, promisify } from 'node:util'
+import { gzip } from 'node:zlib'
 import { networkInterfaces } from 'node:os'
 import { randomUUID } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 import { WebSocketServer, WebSocket } from 'ws'
 import QRCode from 'qrcode'
 import { Room } from './room.js'
+import { questions } from './games/questions.js'
 
 const winterTest = process.argv.includes('--winter')
 const privateTest = winterTest || process.argv.includes('--tailscale')
@@ -61,6 +64,17 @@ const origin = winterTest ? privateOrigin() : process.env.PUBLIC_URL
 const joinURL = origin + '/play'
 const httpsPort = Number(process.env.HTTPS_PORT || 2414)
 const secureURL = https ? 'https://' + address.ip + ':' + httpsPort + '/play' : undefined
+// Never put the network password in public assets or a shared room snapshot.
+async function localWifiDetails() {
+  try {
+    const config = parseEnv(await readFile(new URL('./.env.wifi', import.meta.url), 'utf8'))
+    if (config.WIFI_NAME && config.WIFI_PASSWORD)
+      return { name: config.WIFI_NAME, password: config.WIFI_PASSWORD }
+  } catch (error) {
+    if (error.code !== 'ENOENT') console.warn('Could not read local Wi-Fi display settings.')
+  }
+}
+const wifiDetails = wifiOnly ? await localWifiDetails() : undefined
 const key = process.env.HOST_KEY || randomUUID()
 const makeQR = (url) => QRCode.toString(url, { type: 'svg', margin: 4, errorCorrectionLevel: 'M' })
 const codes = new Map([['/qr.svg', await makeQR(joinURL)]])
@@ -76,20 +90,44 @@ const types = {
   svg: 'image/svg+xml',
 }
 
+// Three's minified entry imports three.core.min.js relative to its URL.
+const threeFiles = new Map([
+  ['/winter/three.module.js', 'three.module.min.js'],
+  ['/winter/three.core.min.js', 'three.core.min.js'],
+])
+const compress = promisify(gzip)
+const compressed = new Map()
 async function serve(req, res) {
   try {
     let path = new URL(req.url, 'http://localhost').pathname
     if (['/', '/tv', '/play'].includes(path)) path = '/index.html'
     const type = types[path.split('.').pop()]
     if (!type || !/^\/[\w./-]+$/.test(path) || path.includes('..')) throw Error()
-    const module = ['/winter/three.module.js','/winter/three.core.js'].includes(path)
-    const file = module ? './node_modules/three/build/' + path.split('/').pop() : './public' + path
-    const content = codes.get(path) ?? (await readFile(new URL(file, import.meta.url)))
-    res.writeHead(200, {
+    const headers = {
       'Content-Type': type,
       'Cache-Control': 'no-cache',
       'X-Content-Type-Options': 'nosniff',
-    })
+    }
+    if (codes.has(path)) return res.writeHead(200, headers).end(codes.get(path))
+    const module = threeFiles.get(path)
+    const file = new URL(module ? './node_modules/three/build/' + module : './public' + path, import.meta.url)
+    const { size, mtimeMs } = await stat(file)
+    const tag = `W/"${size}-${mtimeMs}"`
+    headers.ETag = tag
+    headers.Vary = 'Accept-Encoding'
+    if (req.headers['if-none-match'] === tag) return res.writeHead(304, headers).end()
+    let content
+    if (size >= 1024 && type.startsWith('text/') && /(?:^|,)\s*gzip\s*(?:,|$)/i.test(req.headers['accept-encoding'])) {
+      headers['Content-Encoding'] = 'gzip'
+      // Share a single compression job when a whole room loads the same course.
+      if (compressed.get(file.href)?.tag !== tag) {
+        const body = readFile(file).then((bytes) => compress(bytes))
+        compressed.set(file.href, { tag, body })
+        body.catch(() => compressed.delete(file.href))
+      }
+      content = await compressed.get(file.href).body
+    } else content = await readFile(file)
+    res.writeHead(200, headers)
     res.end(content)
   } catch {
     res.writeHead(404).end()
@@ -143,7 +181,10 @@ wss.on('connection', (ws, req) => {
             !req.headers['x-forwarded-for'] &&
             !req.headers['tailscale-user-login'] &&
             /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host))
-        send(ws, { type: 'welcome', joinURL, secureURL, host: ws.host })
+        send(ws, {
+          type: 'welcome', joinURL, secureURL, host: ws.host, quizCount: questions.length,
+          wifiDetails: ws.host ? wifiDetails : undefined,
+        })
       } else {
         const { player, token, error } = room.join(m.name, m.token)
         if (error) return send(ws, { type: 'error', error })

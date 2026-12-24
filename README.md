@@ -35,6 +35,8 @@ npm run wifi:https
 
 Voit kokeilla peliä yksin avaamalla [ohjaimen](http://localhost:2412/play) toisessa välilehdessä. Toinen pelaaja voi liittyä yksityisessä selainikkunassa.
 
+Jos haluat näyttää verkon nimen ja salasanan pelinvetäjän TV-aulassa, lisää projektin juureen tiedosto `.env.wifi`. Kirjoita omille riveilleen `WIFI_NAME` ja `WIFI_PASSWORD` sekä kummankin perään yhtäsuuruusmerkki ja arvo. Käynnistä peli komennolla `npm run wifi:https` tai `npm run wifi`. Tiedosto jää Gitin ulkopuolelle. Tiedot näkyvät kaikille TV:n katsojille, joten käytä vierasverkkoa, jossa laitteet saavat yhteyden pelipalvelimeen.
+
 ## Pelimuodot
 
 - **Jouluhaaste** arpoo kaksi eri seurapeliä ja kaksi eri talvilajia satunnaiseen järjestykseen.
@@ -148,7 +150,7 @@ Käynnistä palvelin uudelleen sisältömuutosten jälkeen ennen pelaajien liitt
 | --- | --- |
 | `npm test` | Pelilogiikka, pisteytys, sanalistat, yksityiset näkymät ja yhteyden palautuminen |
 | `npx playwright install chromium` | Asenna selain selaintestiin |
-| `npm run test:browser` | Kokeile kaikkia pelejä erillisellä palvelimella TV:n, kahden kosketusnäytön ja seitsemän testipelaajan voimin. Kuvakaappaukset tallentuvat kansioon `screenshots/` |
+| `npm run test:browser` | Kokeile kaikkia pelejä erillisellä palvelimella TV:n, kahden kosketusnäytön ja kymmenen testipelaajan voimin. Kuvakaappaukset tallentuvat kansioon `screenshots/` |
 | `npm run art` | Luo PNG-kuvat uudelleen [piirtokoodista](source/export.js) ja [kuvamitoista](source/sprites.json). Aulan otsikko on [SVG-kuva](public/art.js) |
 
 [Pixelify Sans](public/fonts/LICENSE) on mukana SIL Open Font License -lisenssillä.

@@ -11,7 +11,7 @@
   display: block;
   color: #000;
   font-weight: bold;
-  font-size: 30px;
+  font-size: 36px;
   padding: 0 10px;
   background: var(--ice);
 }
@@ -56,12 +56,13 @@
 .mail-votes .action:disabled {
   background: #153126;
   color: #c1cdbe;
+  opacity: 1;
 }
 .mail-votes .action small {
   color: inherit;
   font-size: 14px;
 }
-@media (min-width: 570px) and (orientation: landscape) {
+@media (min-width: 520px) and (orientation: landscape) {
   .mail-hand {
     grid-template-columns: 1fr 1fr;
   }
@@ -81,5 +82,11 @@
   .mail-hand button {
     font-size: 18px;
     padding: 8px 12px;
+  }
+}
+@media (orientation: landscape) and (max-height: 390px) {
+  .mail-hand button {
+    font-size: 16px;
+    padding: 5px 8px;
   }
 }

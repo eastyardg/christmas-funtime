@@ -10,7 +10,7 @@ export function head(c,avatar,x,y,size){
 
 export function label(c,text,x,y,color='#fff',size=16,align='center'){
   c.save()
-  c.font='bold '+size+'px "Pixelify Sans", monospace'
+  c.font='bold '+size+'px Arial, Helvetica, sans-serif'
   c.textAlign=align
   c.textBaseline='middle'
   c.lineJoin='round'

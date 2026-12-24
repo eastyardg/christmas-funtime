@@ -12,23 +12,23 @@ import { clock } from '../ui.js'
 export const scenes = {
   scooter: [
     'Kelkkaralli',
-    'Aja kolme kierrosta. Pidä KAASU pohjassa ja kevennä ennen mutkaa.',
-    'Ohjaa kallistamalla tai nuolilla. Vihreistä porteista saat lisävauhtia. Varo penkkoja!',
-    'Portista 30 p · Maalista 50 p',
+    'Aja kolme kierrosta. Pidä KAASU pohjassa ja hellitä ennen tiukkaa mutkaa.',
+    'Ohjaa nuolilla tai kallistamalla. Aja vihreistä porteista saadaksesi lisävauhtia. Varo penkkoja!',
+    'Erässä enintään 4 kuskia · Portti 30 p · Maali 50 p',
     'parcel-wide',
   ],
   jump: [
     'Mäkihyppy',
-    'Pidä painike pohjassa. Vapauta vihreällä.',
-    'Kallista puhelinta tai vedä hieman ylös liitääksesi pidemmälle. Suorista alastuloon.',
-    'Pituus, ponnistus, lento ja alastulo tuovat pisteitä.',
+    'Hyppää vuorollasi. Lähde liikkeelle pitämällä painiketta pohjassa. Irrota sormi vihreällä!',
+    'Ohjaa lentoa vetämällä tai kallistamalla puhelinta. Suorista ennen alastuloa.',
+    'Pisteitä tuovat pituus, ponnistus, vakaa lento ja alastulo.',
     'star',
   ],
   bob: [
     'Rattikelkkailu',
-    'Tarkista joukkueesi TV:stä. Kallistukaa yhdessä kaarteisiin.',
-    'Kelkka tottelee joukkueen keskimääräistä kallistusta. Vältä seiniä ja hae lisävauhtia vihreistä nuolista.',
-    'Kaikki joukkueessa saavat samat pisteet.',
+    'Kelkka lähtee itsestään. Ohjaa nuolilla tai kallistamalla. Seuraa puhelimen ohjeita.',
+    'Kaikki samassa kelkassa ohjaavat yhdessä. Vältä seiniä ja kerää vauhtinuolia radan keskeltä.',
+    'Koko joukkue saa samat pisteet matkasta, vauhtinuolista ja sijoituksesta.',
     'parcel-tall',
   ],
 }
@@ -68,14 +68,17 @@ export function tv(root, s) {
   if (s.game === 'jump') return jumpTV(root, s)
   if (!root.canvas) {
     const c = (root.canvas = document.createElement('canvas'))
-    c.width = 880
-    c.height = 442
+    // Keep pixel art on its original grid, but rasterize names and telemetry
+    // at stage resolution so adjacent strokes survive scaling to a TV.
+    c.width = 1760
+    c.height = 884
     c.className = 'winter-tv'
     c.setAttribute('aria-label', scenes[s.game][0])
     root.replaceChildren(c)
   }
   const ctx = root.canvas.getContext('2d', { alpha: s.game === 'bob' })
   ctx.save()
+  ctx.scale(2, 2)
   ctx.imageSmoothingEnabled = false
   if (s.game === 'bob' && broadcast(root, s)) {
     ctx.clearRect(0, 0, 880, 442)
@@ -118,9 +121,9 @@ function gauge() {
 function updateMode() {
   if (!ui) return
   ui.enable.textContent = {
-    active: 'Kosketusohjaus',
+    active: 'Käytä nuolia',
     waiting: 'Yhdistetään…',
-    touch: 'Kallistus',
+    touch: 'Käytä kallistusta',
     unavailable: 'Yritä uudelleen',
     denied: 'Yritä uudelleen',
   }[status]
@@ -373,6 +376,7 @@ export function phone(root, s, post) {
   state = s
   transmit = post
   const playing = s.phase === 'playing'
+  ui.box.classList.toggle('winter-brief', s.phase === 'brief')
   const d = playing
     ? s.data
     : {
@@ -399,6 +403,8 @@ export function phone(root, s, post) {
   } else if (s.phase === 'countdown') {
     if (!ui.view.firstChild) ui.view.innerHTML = clock(s.until)
     previewRace()
+  } else if (s.phase === 'brief') {
+    updateText(ui.view, scenes[s.game][1])
   } else if (!ui.view.firstChild || ui.canvas) {
     ride?.dispose()
     ride = ui.canvas = null

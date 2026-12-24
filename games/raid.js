@@ -196,7 +196,8 @@ export function create(players, now, draw = randomInt) {
       p.ammo = box.item === 'gun' ? 5 : box.item === 'snow' ? 10 : 0
       message(p, { axe: 'Sait kirveen', gun: 'Ase · 5 panosta', snow: '10 lumipalloa' }[box.item], time)
     }
-    events.push({ x: box.x, y: box.y, text: box.item.toUpperCase(), at: time })
+    const text = { hp: 'ELÄMÄÄ', snow: 'PALLOT', axe: 'KIRVES', gun: 'ASE' }[box.item]
+    events.push({ x: box.x, y: box.y, text, at: time })
   }
 
   function bot(p, time) {

@@ -26,26 +26,31 @@ function point(t, x = 0) {
   }
 }
 
-// A batch of coloured blocks costs one draw call regardless of how many
-// trees, lamps and buildings the phone can see.
-function blocks(parent, paint) {
+// Keep gates in one batch each. Group the static scenery into small world
+// cells so Three can cull whole forests outside the rider's view.
+function blocks(parent, paint, cellSize = 0) {
   const block = new T.Object3D(),
-    items = []
+    cells = new Map()
   function add(x, y, z, w, h, d, color, yaw = 0, roll = 0) {
     block.position.set(x, y, z)
     block.scale.set(w, h, d)
     block.rotation.set(0, yaw, roll, 'YXZ')
     block.updateMatrix()
-    items.push([block.matrix.clone(), new T.Color(color)])
+    const key = cellSize ? Math.floor(x / cellSize) + ',' + Math.floor(z / cellSize) : ''
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key).push([block.matrix.clone(), new T.Color(color)])
   }
   paint(add)
-  const mesh = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), items.length)
-  items.forEach(([matrix, color], i) => {
-    mesh.setMatrixAt(i, matrix)
-    mesh.setColorAt(i, color)
-  })
-  parent.add(mesh)
-  return mesh
+  const geometry = new T.BoxGeometry()
+  const material = new T.MeshLambertMaterial()
+  for (const items of cells.values()) {
+    const mesh = new T.InstancedMesh(geometry, material, items.length)
+    items.forEach(([matrix, color], i) => {
+      mesh.setMatrixAt(i, matrix)
+      mesh.setColorAt(i, color)
+    })
+    parent.add(mesh)
+  }
 }
 
 function landscape(scene) {
@@ -53,7 +58,9 @@ function landscape(scene) {
     colors = []
   // Offset the samples longitudinally so that facets don't line up
   // across the packed snow. The outside edge follows the collision query.
-  const rows = lapLength * 28
+  const rowsPerSector = 28
+  const rows = lapLength * rowsPerSector
+  const material = new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })
   const row = (i) => {
     const t = (i * lapLength) / rows
     const points = []
@@ -106,11 +113,15 @@ function landscape(scene) {
       }
     }
     prev = next
+    // Keep identical shared edges, but submit only the visible stretch of trail.
+    if (i % rowsPerSector === 0 || i === rows) {
+      const geo = new T.BufferGeometry()
+      geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
+      geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+      scene.add(new T.Mesh(geo, material))
+      verts.length = colors.length = 0
+    }
   }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  scene.add(new T.Mesh(geo, new T.MeshBasicMaterial({ side: T.DoubleSide, vertexColors: true })))
   let seed = 939
   function rand() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -119,8 +130,8 @@ function landscape(scene) {
   const samples = Array.from({ length: 360 }, (_, i) => point((i * lapLength) / 360))
   const clear = (p, r) => samples.every((q) => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 > r * r)
   const lights = []
-  blocks(scene, (add) => {
-    add(660, -40, 330, 2600, 22, 2600, 0x88aace)
+  blocks(scene, (add) => add(660, -40, 330, 2600, 22, 2600, 0x88aace))
+  const scenery = (add) => {
     for (let i = 0; i < 42; i++) {
       const side = i % 2 ? 1 : -1
       const p = point((i * lapLength) / 42, side * 1.22)
@@ -175,7 +186,8 @@ function landscape(scene) {
           p.yaw,
         )
     }
-  })
+  }
+  blocks(scene, scenery, 200)
   const halo = document.createElement('canvas')
   halo.width = halo.height = 32
   const c = halo.getContext('2d')

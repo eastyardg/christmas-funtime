@@ -59,6 +59,10 @@ function snowfall(scene) {
     164,
   )
   const flake = new T.Object3D()
+  // The particles follow the camera. The initial bounds would leave the
+  // snow and landing spray culled once the skier moved past the gate.
+  mesh.frustumCulled = false
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   scene.add(mesh)
   return (a, now) => {
     const t = now / 1000

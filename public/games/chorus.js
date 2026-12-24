@@ -23,7 +23,8 @@ function judge(root, data, post) {
   if (!post) return
   const bar = root.querySelector('.post-hint')
   bar.classList.add('judge-bar')
-  bar.innerHTML = `<span>Valitse samaa tarkoittavat vastaukset</span>
+  const prompt = 'Yhdistä samat vastaukset tai pisteytä heti'
+  bar.innerHTML = `<span>${prompt}</span>
     <button class="outline" disabled>YHDISTÄ</button>
     <button class="outline" ${data.undo ? '' : 'disabled'}>KUMOA</button>
     <button class="action">PISTEYTÄ</button>`
@@ -43,7 +44,7 @@ function judge(root, data, post) {
         ? selected.size === 1
           ? 'Valitse toinen vastaus tai poista valinta'
           : 'Yhdistä valitut vastaukset ryhmäksi'
-        : 'Valitse samaa tarkoittavat vastaukset'
+        : prompt
     }
   }
   const vote = { type: 'host', action: 'judge', turn: data.round, revision: data.revision }
@@ -78,12 +79,19 @@ export function tv(root, s, post) {
   })
   const high = data.groups[0]?.points
   const heading = high === 150 ? 'KAIKKI SAMAA MIELTÄ!' : high ? 'SAMA SÄVEL' : 'KAIKKI ERI MIELTÄ'
-  board(root, data, heading, tiles, 'Suurin ryhmä +100 · Muut ryhmät +40 · Kaikki yhdessä +150')
+  board(
+    root,
+    data,
+    heading,
+    tiles,
+    'Yksin 0 p · Suurin ryhmä 100 p · Muut ryhmät 40 p · Kaikki yhdessä 150 p',
+  )
 }
 
 export function phone(root, { data }) {
   if (data.spectator) return screen(root, data, 'chorus', '')
-  if (data.phase === 'judge') return screen(root, data, 'chorus', locked('Pelinvetäjä arvioi vastauksia', data.reply))
+  if (data.phase === 'judge')
+    return screen(root, data, 'chorus', locked('Pelinvetäjä arvioi vastauksia', data.reply))
   if (data.phase === 'reveal') {
     const summary = data.matches > 1 ? data.matches + ' samaa vastausta' : 'Vain sinä vastasit näin'
     return screen(root, data, 'chorus', reveal(data, summary))

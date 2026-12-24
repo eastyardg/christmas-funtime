@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { create } from '../games/winter/scooter.js'
+import { positions } from '../public/winter/scooter.js'
 import { bank, coursePoint, halfWidth, lapLength, scale, surfaceHeight } from '../public/winter/trail.js'
 
 function race(count = 1) {
@@ -19,6 +20,23 @@ function race(count = 1) {
   }
   return { people, game, view, step, drive, move }
 }
+
+test('TV separates four riders sharing the start line in every heat of a full lobby', () => {
+  const { people, game, view } = race(12)
+  for (let heat = 0; heat < 3; heat++) {
+    const data = view()
+    const racers = positions(data, people)
+    assert.equal(racers.length, 4)
+    for (const [i, racer] of racers.entries()) {
+      assert.equal(racer.rider.x, 0)
+      assert.equal(racer.rider.id, 'P' + (heat * 4 + i + 1))
+      for (const other of racers.slice(0, i)) {
+        assert.ok(Math.hypot(racer.x - other.x, racer.y - other.y) >= 18)
+      }
+    }
+    game.advance((heat + 1) * 1000)
+  }
+})
 
 test('pedal accelerates, coasts, resumes and times out while idle riders stay at rest', () => {
   const { move, step, view } = race(2)

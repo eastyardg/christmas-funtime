@@ -44,6 +44,14 @@
   height: min(21dvh, 32vw);
   image-rendering: pixelated;
 }
+.winter-brief .winter-view {
+  color: white;
+  height: auto;
+  max-width: 24em;
+  font-size: clamp(18px, min(5.8vw, 4dvh), 26px);
+  text-wrap: balance;
+  line-height: 1.25;
+}
 .winter-gauge {
   position: relative;
   width: 80%;
@@ -403,6 +411,8 @@
   color: var(--gold);
   margin-top: 24px;
   font-size: 34px;
+  max-width: 700px;
+  overflow-wrap: anywhere;
 }
 .jump-breakdown {
   display: grid;
@@ -470,6 +480,10 @@
 .jump-context small {
   font-size: 17px;
   color: var(--ice);
+}
+.jump-context {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .jump-pad h2 {
   margin: 8px 0;

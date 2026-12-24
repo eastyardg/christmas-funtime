@@ -59,7 +59,7 @@
 .choir-write button {
   font-size: 26px;
 }
-@media (min-width: 570px) and (orientation: landscape) {
+@media (min-width: 520px) and (orientation: landscape) {
   .choir-write {
     grid-template-columns: minmax(0, 1fr) 170px;
   }

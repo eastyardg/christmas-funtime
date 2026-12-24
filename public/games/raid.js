@@ -98,7 +98,7 @@ function present(c, x, y, gold, health) {
 
 function label(c, text, x, y, color, size = 21) {
   c.textAlign = 'center'
-  c.font = 'bold ' + size + 'px "Pixelify Sans", monospace'
+  c.font = 'bold ' + size + 'px Arial, Helvetica, sans-serif'
   c.lineJoin = 'round'
   c.lineWidth = 6
   c.strokeStyle = '#060e20'

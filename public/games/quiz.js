@@ -112,27 +112,28 @@ export function phone(root, { data }) {
   const selected = choice === null ? '' : `${letters[choice]} · ${choices[choice]}`
   if (arena && !reveal) {
     controller(root, {
-      cue: 'Ohjaa kulmaan',
-      feedback: selected || 'Olet vastausalueiden ulkopuolella',
-      html: `<div class="q-steer">${clock(data.until)}s · Pysy paikalla ajan loppuun asti</div>`,
+      cue: selected ? 'Pysy kulmassa' : 'Ohjaa kulmaan',
+      feedback: selected || 'Katso vastausvaihtoehdot TV:stä',
+      html: `<div class="q-steer">${clock(data.until)} s · ${selected ? 'Vastaus lukittuu ajan lopussa' : 'Et ole vielä vastausalueella'}</div>`,
     })
     return
   }
   let body
   if (reveal) {
     const right = choice === correct
-    body = `<div class="q-verdict">
+    body = `<div class="q-verdict"><div>
       <strong class="${right ? 'q-success' : ''}">${right ? '+' + data.points : '+0'}</strong>
       <h2>${right ? 'Oikein!' : choice === null ? 'Ei vastausta' : 'Väärin!'}</h2>
+      </div><div>
       <p>Oikea vastaus</p>
       <b class="q-${correct}">${letters[correct]} · ${esc(choices[correct])}</b>
       ${data.explanation ? `<p class="q-reason">${esc(data.explanation)}</p>` : ''}
       ${!right && selected ? `<p>Valitsit ${esc(selected)}</p>` : ''}
-    </div>`
+    </div></div>`
   } else {
     body = `<h2>${esc(data.prompt)}</h2>
       ${data.picture ? illustration(data.picture) : ''}
-      <div class="q-options">
+      <div class="q-options${choices.some((text) => text.length > 10) ? ' q-long' : ''}">
         ${choices
           .map(
             (answer, i) =>

@@ -14,11 +14,32 @@
   --ice: #8adfff;
   --gold: #ffd460;
   --red: #ff575e;
+  --display: 'Pixelify Sans', monospace;
   background: #000;
   color: white;
   font:
-    24px/1.15 'Pixelify Sans',
-    monospace;
+    24px/1.15 Arial,
+    Helvetica,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+/* Keep the arcade lettering on titles, with distinct digits and diacritics
+   for the game information players have to read quickly. */
+.hud > b,
+.brief h1,
+.brief aside .current,
+.results h1,
+.personal:has(.actor) h1,
+#entry .action,
+.mode-menu b,
+.lobby h1,
+.no-scores h2,
+.game-draw h1 {
+  font-family: var(--display);
+}
+.brief aside small,
+[data-time] {
+  font-family: Arial, Helvetica, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -288,6 +309,32 @@ img {
   min-width: 0;
   white-space: nowrap;
 }
+.scoreline:has(:nth-child(9)) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  bottom: 17px;
+  height: 56px;
+}
+.scoreline:has(:nth-child(9)) div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 8px;
+  row-gap: 0;
+  text-align: center;
+}
+.scoreline:has(:nth-child(9)) b {
+  text-align: right;
+}
+.scoreline:has(:nth-child(9)) strong {
+  text-align: left;
+}
+.scoreline:has(:nth-child(9)) span {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  font-size: 22px;
+}
 .scoreline span,
 .rank-row span,
 .block span,
@@ -323,12 +370,39 @@ img {
 }
 .brief section {
   display: grid;
-  gap: 28px;
-  font-size: 42px;
+  gap: 24px;
+  font-size: 40px;
+}
+.guide-steps {
+  display: grid;
+  counter-reset: step;
+  gap: 0.6em;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  line-height: 1.24;
+  text-align: left;
+  text-wrap: pretty;
+}
+.guide-steps li {
+  display: grid;
+  counter-increment: step;
+  grid-template-columns: 1.35em 1fr;
+  gap: 0.5em;
+}
+.guide-steps li::before {
+  content: counter(step);
+  color: #021327;
+  background: var(--ice);
+  font-weight: bold;
+  text-align: center;
+  height: 1.35em;
+  line-height: 1.35;
+  clip-path: polygon(20% 0, 100% 0, 100% 80%, 80% 100%, 0 100%, 0 20%);
 }
 .brief section img {
-  width: 124px;
-  max-height: 140px;
+  width: 104px;
+  max-height: 110px;
   object-fit: contain;
   image-rendering: pixelated;
 }
@@ -340,6 +414,7 @@ img {
 .brief section b {
   color: var(--gold);
   font-size: 36px;
+  text-wrap: balance;
 }
 .brief button {
   justify-self: start;
@@ -382,7 +457,7 @@ img {
 }
 .rank-row {
   display: grid;
-  grid-template-columns: 52px 72px 1fr 110px 110px;
+  grid-template-columns: 52px 72px minmax(0, 1fr) 110px 110px;
   gap: 8px;
   font-size: 35px;
   align-items: center;
@@ -424,6 +499,7 @@ img {
   width: 100%;
   background: url(/assets/world/podium.png) center/100% 100%;
   height: var(--height);
+  padding-top: calc(var(--height) * 0.3);
   display: grid;
   place-content: center;
 }
@@ -434,6 +510,7 @@ img {
 .confetti {
   position: absolute;
   inset: 0;
+  z-index: -1;
   pointer-events: none;
   opacity: 0.72;
 }
@@ -614,9 +691,34 @@ img {
   height: 14px;
   background: var(--lime);
 }
-.pad-demo {
-  width: min(110px, 22dvh);
-  background: url(/assets/ui/stick-cap.png) center/38% no-repeat;
+.phone-brief {
+  display: grid;
+  gap: clamp(12px, 3dvh, 30px);
+  max-width: 32em;
+  font-size: clamp(17px, min(5.5vw, 3.2dvh), 26px);
+  text-wrap: balance;
+}
+.phone-brief h1 {
+  font-size: 1.7em;
+}
+.phone-brief strong {
+  color: var(--gold);
+}
+.phone-brief small {
+  color: var(--ice);
+  font-size: max(16px, 0.85em);
+}
+@media (orientation: landscape) and (max-height: 425px) {
+  .personal:has(.phone-brief) {
+    padding-block: 4px;
+  }
+  .phone-brief {
+    gap: 7px;
+    max-width: 44em;
+  }
+  .phone-brief h1 {
+    font-size: 1.35em;
+  }
 }
 .phone .countdown {
   font-size: min(50vw, 40dvh);

@@ -72,7 +72,7 @@
 }
 .mode-menu small {
   display: block;
-  font-size: 26px;
+  font-size: 25px;
   color: #b5c5b7;
   margin-top: 5px;
 }
@@ -197,6 +197,40 @@
 .join-area .tree svg {
   left: 0;
 }
+.with-wifi .tree {
+  width: 410px;
+  transform: scaleX(1.32);
+}
+.with-wifi .qr {
+  top: 164px;
+}
+.with-wifi .join-text {
+  top: 505px;
+}
+.wifi-details {
+  position: absolute;
+  top: 610px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 8px 0;
+  background: #071727;
+  border-block: 2px solid #235881;
+  color: var(--ice);
+  font-size: 24px;
+}
+.wifi-details div + div {
+  border-left: 2px solid #235881;
+}
+.wifi-details b {
+  display: block;
+  margin-top: 2px;
+  color: white;
+  font-size: 36px;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .qr {
   position: absolute;
   top: 217px;
@@ -213,7 +247,7 @@
   position: absolute;
   top: 591px;
   width: 100%;
-  font-size: 40px;
+  font-size: 37px;
   font-weight: bold;
 }
 .join-text span {
@@ -334,7 +368,8 @@
   position: absolute;
   top: 0;
   right: 0;
-  font-size: 18px;
+  font-size: 21px;
+  font-weight: bold;
   background: black;
 }
 .seat:enabled:hover span {

@@ -93,13 +93,17 @@ export class Room {
   }
 
   disconnect(player, now) {
+    // A kicked socket can finish closing after its seat has been reassigned.
+    // Never clear the replacement player's inputs or ready flag by seat ID.
+    if (!this.players.includes(player)) return
     player.online = false
     this.ready.delete(player.id)
     this.stop(player.id, now)
   }
 
   remove(player) {
-    if (this.phase !== 'lobby') return
+    if (this.phase !== 'lobby' || !player) return
+    player.online = false
     this.players = this.players.filter((p) => p !== player)
     for (const [k, p] of this.sessions) if (p === player) this.sessions.delete(k)
   }
@@ -248,6 +252,10 @@ export class Room {
   view(p, now) {
     const { phase, round, game, players, points } = this
     const active = !this.engine || !p || this.participants.includes(p)
+    const data = active ? this.engine?.view(p?.id || null, now) : undefined
+    // Phones can reconnect from any single snapshot. During play they need
+    // their own identity, and only waiting jumpers need other players' names.
+    const controller = p && phase === 'playing'
     return {
       phase,
       mode: this.mode,
@@ -256,13 +264,13 @@ export class Room {
       order: this.order,
       round,
       game,
-      players,
+      players: !controller || (game === 'jump' && data?.waiting) ? players : undefined,
       me: p,
       ready: [...this.ready],
-      points,
+      points: controller ? undefined : points,
       until: phase === 'countdown' || phase === 'draw' ? this.until : undefined,
       watching: !active,
-      data: active ? this.engine?.view(p?.id || null, now) : undefined,
+      data,
     }
   }
 }

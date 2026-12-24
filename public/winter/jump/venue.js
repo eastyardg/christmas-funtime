@@ -202,9 +202,12 @@ function facilities(scene, b) {
 // depth while the physically placed trees and stadium carry the parallax.
 function alpineSky(scene) {
   const panel = document.createElement('canvas')
-  panel.width = 4096
-  panel.height = 1536
+  // The visible part of this panorama covers at most 1408 screen pixels.
+  // Draw at half scale to stay within an 8 MiB RGBA texture including mipmaps.
+  panel.width = 2048
+  panel.height = 768
   const ctx = panel.getContext('2d')
+  ctx.scale(0.5, 0.5)
   const sky = ctx.createLinearGradient(0, 0, 0, 946)
   for (const [at, color] of [
     [0, '#1e2c70'],
@@ -215,7 +218,7 @@ function alpineSky(scene) {
   ])
     sky.addColorStop(at, color)
   ctx.fillStyle = sky
-  ctx.fillRect(0, 0, panel.width, panel.height)
+  ctx.fillRect(0, 0, 4096, 1536)
   let seed = 3412
   function random() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -228,7 +231,7 @@ function alpineSky(scene) {
   glow.addColorStop(0.28, '#ffdb85b0')
   glow.addColorStop(1, '#ffb76100')
   ctx.fillStyle = glow
-  ctx.fillRect(0, 0, panel.width, panel.height)
+  ctx.fillRect(0, 0, 4096, 1536)
   ctx.fillStyle = '#fffee6'
   ctx.beginPath()
   ctx.arc(sunX, sunY, 62, 0, 2 * Math.PI)

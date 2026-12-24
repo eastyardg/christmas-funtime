@@ -3,6 +3,49 @@ import assert from 'node:assert/strict'
 import { Room } from '../room.js'
 import { questions } from '../games/questions.js'
 
+test('a late disconnect after a lobby kick cannot stop or unready the new seat owner', () => {
+  const room = new Room()
+  const old = room.join('Poistettu').player
+  room.host('remove', 0, old.id)
+  const player = room.join('Uusi').player
+  assert.equal(player.id, old.id)
+  room.host('next', 0, 'raid', 'single')
+  room.host('next', 0)
+  room.tick(3000, 0.03)
+  room.input(player, { type: 'move', x: 1, y: 0, round: room.round }, 3010)
+  room.disconnect(old, 3020)
+  assert.equal(room.lastMove.get(player.id), 3010)
+  room.host('next', 3030)
+  room.input(player, { type: 'act', action: 'ready', round: room.round }, 3040)
+  room.disconnect(old, 3050)
+  assert.ok(room.ready.has(player.id))
+})
+
+test('twelve-player controller snapshots stay self-contained without repeating the roster at 30 Hz', () => {
+  const room = new Room()
+  const seats = Array.from({ length: 12 }, (_, i) => room.join('Pelaaja ' + i))
+  const { player, token } = seats[0]
+  for (const game of ['raid', 'quiz', 'cards', 'chorus', 'scooter', 'jump', 'bob']) {
+    room.host('next', 0, game, 'single')
+    room.host('next', 0)
+    room.tick(3000, 0.03)
+    room.disconnect(player, 3010)
+    const phone = room.view(room.join(null, token).player, 3020)
+    assert.equal(phone.me, player)
+    assert.ok(phone.data)
+    assert.equal(phone.players, undefined)
+    assert.equal(room.view(null, 3020).players.length, 12)
+    if (game === 'jump') {
+      const waiting = room.view(seats[1].player, 3020)
+      assert.equal(waiting.players.find((p) => p.id === waiting.data.id).name, player.name)
+      room.host('next', 3030)
+      assert.ok(room.view(player, 3030).players)
+    }
+    room.host('reset', 4000)
+    assert.equal(room.view(player, 4000).players.length, 12)
+  }
+})
+
 test('twelve seats, duplicate names, stable reconnect, no late join or stale input', () => {
   const r = new Room(() => 0)
   const { player, token } = r.join('Åke')

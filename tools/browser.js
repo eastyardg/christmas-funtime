@@ -56,6 +56,17 @@ try {
   await mkdir('screenshots', { recursive: true })
   await tv.goto(url + '/tv')
   await tv.waitForSelector('.qr')
+  assert.equal(await tv.locator('.wifi-details').count(), 0)
+  assert.equal((await fetch(url + '/.env.wifi')).status, 404)
+  const engine = await fetch(url + '/winter/three.module.js', { headers: { 'Accept-Encoding': 'gzip' } })
+  assert.equal(engine.headers.get('content-encoding'), 'gzip')
+  assert.ok((await engine.text()).includes('./three.core.min.js'))
+  const cached = await fetch(engine.url, { headers: { 'If-None-Match': engine.headers.get('etag') } })
+  assert.equal(cached.status, 304)
+  assert.match(
+    await tv.locator('[data-mode=quiz] small').innerText(),
+    new RegExp('^' + questions.length + ' kysymystä'),
+  )
   assert.deepEqual(await tv.locator('.main-options .mode-menu b').allTextContents(), [
     'Jouluhaaste',
     'Talviolympialaiset',
@@ -110,9 +121,27 @@ try {
   await phone.evaluate(() => delete DeviceOrientationEvent.requestPermission)
   assert.equal(await phone.textContent('#lobby-tilt button'), 'Ota kallistus käyttöön')
   const bots = []
-  for (const name of ['Frost', 'Säde', 'Moss', 'Snow', 'Åke', 'Moss', 'Gingerbread']) {
+  for (const name of [
+    'Frost',
+    'Säde',
+    'Moss',
+    'Snow',
+    'Åke',
+    'Moss',
+    'Gingerbread',
+    'Pip',
+    'Jää',
+    'WWWWWWWWWWWWWWWW',
+  ]) {
     const ws = new WebSocket(url.replace('http', 'ws') + '/ws')
     await once(ws, 'open')
+    ws.on('message', (raw) => {
+      const { s } = JSON.parse(raw)
+      if (s?.game === 'cards' && s.data?.round === 1 && s.data.hand)
+        ws.send(
+          JSON.stringify({ type: 'act', round: s.round, action: 'play', until: s.data.until, value: '0' }),
+        )
+    })
     ws.send(JSON.stringify({ type: 'hello', name }))
     bots.push(ws)
     await tv
@@ -120,8 +149,9 @@ try {
       .nth(bots.length + 1)
       .waitFor()
     if (bots.length === 1) await shot(tv, 'lobby')
+    if (bots.length === 7) await shot(tv, 'nine')
   }
-  await shot(tv, 'nine')
+  await shot(tv, 'full')
   for (const [width, height] of [
     [1280, 720],
     [1920, 1080],
@@ -155,6 +185,17 @@ try {
     await tv.waitForSelector('.brief')
     const game = await tv.locator('.brief h1').textContent()
     console.log('Playing', game)
+    assert.equal(await tv.locator('.guide-steps li').count(), 2)
+    for (const p of [phone, second]) {
+      await p.waitForSelector('.phone-brief, .winter-brief, .jump-pad[data-step=brief]')
+      await p.evaluate(() => document.fonts.ready)
+      assert.ok(
+        await p
+          .locator('#device')
+          .evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1),
+        'Briefing overflow in ' + game + ' at width ' + p.viewportSize().width,
+      )
+    }
     if (game === 'Kukkulan kuningas') await shot(tv, 'brief')
     await next()
     await tv.waitForSelector('#world', { state: 'attached', timeout: 30000 })
@@ -165,7 +206,7 @@ try {
     await shot(tv, 'final')
     await tv.click('[data-host=reset]')
     await tv.waitForSelector('.roster')
-    assert.equal(await tv.locator('.seat').count(), 9)
+    assert.equal(await tv.locator('.seat').count(), 12)
   }
   const finishSport = async () => {
     for (let i = 0; i < 13 && (await tv.locator('.skip').count()); i++) {
@@ -193,6 +234,9 @@ try {
   await tv.click('[data-game=raid]')
   await launch()
   await phone.waitForSelector('.stick')
+  await second.reload()
+  await second.waitForSelector('.stick')
+  assert.equal(await second.locator('.identity b').innerText(), 'P2')
   await next()
   await tv.waitForSelector('.results')
   await tv.getByRole('button', { name: 'UUDESTAAN' }).click()
@@ -208,9 +252,11 @@ try {
   await shot(phone, 'hand')
   await phone.tap('[data-act=play]')
   await second.tap('[data-act=play]')
-  await next()
+  await tv.locator('.mail-top').nth(11).waitFor()
+  assert.equal(await second.locator('[data-act=vote]').count(), 12)
   await phone.tap('[data-act=vote]:enabled')
   await shot(tv, 'vote')
+  await shot(second, 'vote-compact')
   for (let i = 0; i < 15 && (await tv.locator('.skip').count()); i++) {
     await next()
     await tv.waitForTimeout(120)
@@ -259,7 +305,7 @@ try {
   await podium()
   await tv.click('[data-board]')
   await tv.waitForSelector('.high-scores tbody tr')
-  assert.equal(await tv.locator('.high-scores tbody tr').count(), 9)
+  assert.equal(await tv.locator('.high-scores tbody tr').count(), 12)
   await shot(tv, 'scoreboard')
   await tv.keyboard.press('ArrowRight')
   await tv.waitForSelector('.no-scores')
@@ -308,7 +354,7 @@ try {
   await phone.setViewportSize({ width: 390, height: 844 })
   await next()
   await phone.tap('[data-act=ready]')
-  await tv.getByText('1 / 9 valmiina', { exact: false }).first().waitFor()
+  await tv.getByText('1 / 12 valmiina', { exact: false }).first().waitFor()
   await launch()
   await phone.tap('[data-act=pick]')
   await shot(tv, 'quiz')
@@ -355,7 +401,7 @@ try {
   await finishSport()
   await podium()
   assert.deepEqual(errors, [])
-  console.log('Full game passed with two touchscreen browsers and seven socket players')
+  console.log('Full game passed with two touchscreen browsers and ten socket players')
 } finally {
   await browser?.close()
   app.kill()

@@ -4,14 +4,21 @@ const teams = { Puna: 0xe32a44, Kulta: 0xf9aa14, Minttu: 0x00b59e }
 const navy = 0x071831,
   pearl = 0xfaffff
 
-function part(parent, geometry, tint, x, y, z) {
-  const mesh = new T.Mesh(
+// One draw for the runners and trim, then one per independently leaning
+// rider. These local transforms stay fixed for the entire race.
+function parts(parent, geometry, count) {
+  const mesh = new T.InstancedMesh(
     geometry,
-    new T.MeshStandardMaterial({ color: tint, roughness: 0.44, flatShading: true }),
+    new T.MeshStandardMaterial({ roughness: 0.44, flatShading: true }),
+    count,
   )
-  mesh.position.set(x, y, z)
   parent.add(mesh)
-  return mesh
+  const matrix = new T.Matrix4()
+  let index = 0
+  return (x, y, z, w, h, d, tint) => {
+    mesh.setMatrixAt(index, matrix.makeScale(w, h, d).setPosition(x, y, z))
+    mesh.setColorAt(index++, new T.Color(tint))
+  }
 }
 
 function shell(body, tint) {
@@ -79,7 +86,7 @@ export function sledModel(scene, data) {
   scene.add(hull)
   const color = teams[data.team]
   shell(hull, color)
-  const box = (x, y, z, w, h, d, c) => part(hull, new T.BoxGeometry(w, h, d), c, x, y, z)
+  const box = parts(hull, new T.BoxGeometry(), 14)
   for (const side of [-1, 1]) {
     for (const z of [-1.12, 1.15]) {
       box(0.34 * side, 0.071, z, 0.083, 0.11, 0.62, 0x263855)
@@ -90,15 +97,13 @@ export function sledModel(scene, data) {
   }
   box(0, 0.27, 1.598, 0.24, 0.155, 0.025, navy)
   box(0, 0.27, 1.617, 0.2, 0.061, 0.014, 0xffd69f)
+  const geometry = new T.SphereGeometry(1, 12, 8)
   const riders = data.colors.map((tint, i) => {
     const rider = new T.Group()
     hull.add(rider)
     rider.position.set(0, 0.3, 1.02 - i * 0.56)
-    const sphere = (c, y, z, w, h, d) => {
-      const mesh = part(rider, new T.SphereGeometry(1, 12, 8), c, 0, y, z)
-      mesh.scale.set(w, h, d)
-      return mesh
-    }
+    const add = parts(rider, geometry, 6)
+    const sphere = (c, y, z, w, h, d) => add(0, y, z, w, h, d, c)
     sphere(color, 0.17, -0.08, 0.345, 0.214, 0.23)
     sphere(navy, 0.23, -0.074, 0.304, 0.197, 0.24)
     sphere(pearl, 0.46, -0.13, 0.185, 0.197, 0.213)

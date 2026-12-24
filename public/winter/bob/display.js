@@ -30,7 +30,7 @@ export function sledDisplay(root) {
     update(s) {
       const percent = Math.round(s.balance * 100)
       balance.style.color = percent > 55 ? '#aafdd9' : percent > 30 ? '#ffde69' : '#ff8480'
-      balance.textContent = (s.boost ? 'VAUHTI   ' : '') + 'Tasapaino' + percent + '%'
+      balance.textContent = (s.boost ? 'VAUHTI · ' : '') + 'Tasapaino ' + percent + ' %'
       if (!debug.hidden) debug.textContent = details(s)
     },
     dispose() {

@@ -10,7 +10,7 @@ export const modeNames = {
 const descriptions = {
   challenge: '2 seurapeliä ja 2 talvilajia',
   olympics: 'Kelkkaralli, mäkihyppy ja rattikelkkailu',
-  quiz: '10 kysymystä • Valitse tai liiku',
+  quiz: 'Valitse vastaus tai liiku kulmaan',
 }
 const modes = Object.keys(modeNames)
 const gamepad = `<svg class="gamepad" viewBox="0 0 32 24" shape-rendering="crispEdges" aria-hidden="true">
@@ -30,12 +30,12 @@ const trophy = `<svg class="cup" viewBox="0 0 24 24" fill="none" shape-rendering
   <path fill="#254064" d="M5 20h14v3H5z"/><path fill="#ffc030" d="M9 20h6v2H9z"/>
 </svg>`
 
-function modeButtons() {
+function modeButtons(quizCount) {
   return modes
     .map(
       (key) => `<button data-mode="${key}">
     ${key === 'challenge' ? '<img src="/assets/lobby/parcel-tall.png" alt="">' : gameIcon(key === 'olympics' ? 'jump' : 'quiz')}
-    <span><b>${modeNames[key]}</b><small>${descriptions[key]}</small></span><i></i>
+    <span><b>${modeNames[key]}</b><small>${key === 'quiz' && quizCount ? quizCount + ' kysymystä • Valitse tai liiku' : descriptions[key]}</small></span><i></i>
   </button>`,
     )
     .join('')
@@ -55,7 +55,10 @@ function standings(rows) {
     .join('')}</tbody></table>`
 }
 
-export function createLobby(stage, { joinURL, secureURL, host, transmit, singleGames, lastSingle }) {
+export function createLobby(
+  stage,
+  { joinURL, secureURL, wifiDetails, quizCount, host, transmit, singleGames, lastSingle },
+) {
   const secure = secureURL && !new URLSearchParams(location.search).has('http')
   const address = secureURL ? (secure ? secureURL : joinURL) : joinURL.replace(/^https?:\/\//, '')
   stage.innerHTML =
@@ -65,7 +68,7 @@ export function createLobby(stage, { joinURL, secureURL, host, transmit, singleG
       <div class="main-options">
         ${title}
         <nav class="mode-menu" aria-label="Pelimuodot">
-          ${modeButtons()}
+          ${modeButtons(quizCount)}
           <button data-single>${gamepad}<b>Yksittäispeli</b><i></i></button>
           <button data-board>${trophy}<b>Tulostaulu</b><i></i></button>
         </nav>
@@ -82,11 +85,19 @@ export function createLobby(stage, { joinURL, secureURL, host, transmit, singleG
             .join('')}
         </nav>
       </div>
-      <div class="join-area">${tree()}
+      <div class="join-area${wifiDetails ? ' with-wifi' : ''}">${tree()}
         <img class="qr" src="${secure ? '/qr-https.svg' : '/qr.svg'}" alt="Skannaa ja liity">
         <div class="join-text"><span><b>Skannaa ja liity</b>
         ${secureURL ? `<a href="${secure ? '?http' : '?https'}">Näytä ${secure ? 'HTTP' : 'HTTPS'}</a>` : ''}</span>
-        <strong style="font-size:${Math.min(35, 1150 / address.length)}px">${esc(address)}</strong></div>
+        <strong style="font-size:${Math.min(35, 1060 / address.length)}px">${esc(address)}</strong></div>
+        ${
+          wifiDetails
+            ? `<div class="wifi-details">
+          <div>Wi-Fi <b>${esc(wifiDetails.name)}</b></div>
+          <div>Salasana <b>${esc(wifiDetails.password)}</b></div>
+        </div>`
+            : ''
+        }
       </div>
       <div class="players-bar"><b></b><i></i><span></span></div>
       <div class="roster"></div>

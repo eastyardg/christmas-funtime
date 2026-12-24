@@ -236,3 +236,25 @@
     width: 32px;
   }
 }
+@media (orientation: landscape) and (max-height: 390px) {
+  .post-phone {
+    gap: 6px;
+    padding-block: 0;
+  }
+  .post-time {
+    font-size: 18px;
+  }
+  .post-time .post-stamp {
+    width: 26px;
+  }
+  .post-phone h2 {
+    font-size: 19px;
+  }
+  .post-phone p {
+    font-size: 17px;
+  }
+  .post-locked {
+    padding-block: 6px;
+    gap: 8px;
+  }
+}

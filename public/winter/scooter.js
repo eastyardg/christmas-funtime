@@ -386,7 +386,7 @@ function map(data) {
   return circuit
 }
 
-function positions(data, players) {
+export function positions(data, players) {
   const placed = []
   for (const rider of data.riders) {
     const player = players.find((p) => p.id === rider.id)
@@ -394,15 +394,22 @@ function positions(data, players) {
     const p = coursePoint(t, rider.x)
     // Keep tied riders visible. Only the display offsets crowded sprites;
     // the true gate crossing is always evaluated by the race simulation.
-    let x = p.x,
-      y = p.y
-    for (const shift of [0, 1, -1, 2, -2, 3, -3]) {
-      const offset = rider.x + shift * 0.43
+    let { x, y } = p
+    // Measure separation in map pixels. At the start four riders share
+    // exactly one point, and the lateral room changes with track width.
+    const gap = 18
+    let best = 0
+    for (const shift of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+      const offset = rider.x + (shift * (gap + 1)) / mapHalf
       if (Math.abs(offset) > 0.99) continue
-      const q = coursePoint(t, offset)
-      x = q.x
-      y = q.y
-      if (!placed.some((a) => Math.hypot(a.x - x, a.y - y) < 18)) break
+      const q = shift ? coursePoint(t, offset) : p
+      const space = Math.min(...placed.map((a) => Math.hypot(a.x - q.x, a.y - q.y)))
+      if (space > best) {
+        x = q.x
+        y = q.y
+        best = space
+      }
+      if (space >= gap) break
     }
     placed.push({ rider, player, x, y, angle: p.angle })
   }
