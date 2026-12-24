@@ -5,11 +5,12 @@ export const actor = (p, moving = false) =>
   `<img class="actor ${moving ? 'walking' : ''}" style="--step:url(/assets/actors/${p.avatar}-step.png)" alt="" src="/assets/actors/${p.avatar}-idle.png">`
 export const clock = (until) => `<span data-time="${Number(until)}"></span>`
 let offset = 0
+export const serverTime = () => Date.now() + offset
 export function sync(now) {
   offset = now - Date.now()
 }
 export function clocks() {
-  const now = Date.now() + offset
+  const now = serverTime()
   for (const span of document.querySelectorAll('[data-time]')) {
     const time = String(Math.max(0, Math.ceil((Number(span.dataset.time) - now) / 1000)))
     if (span.textContent !== time) span.textContent = time

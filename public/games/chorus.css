@@ -135,3 +135,66 @@
   width: 88px;
   filter: none;
 }
+
+.judge-tile {
+  --edge: color-mix(in srgb, var(--group) 55%, #000);
+  --fill: color-mix(in srgb, var(--group) 9%, #020909);
+}
+.judge-tile:is(:enabled:hover, :focus-visible) {
+  --edge: white;
+}
+.judge-tile[aria-pressed='true'] {
+  --edge: var(--lime);
+  --fill: #133406;
+}
+.judge-tile:is([aria-pressed='true'], :focus-visible)::before {
+  inset: 6px;
+}
+.judge-tile span,
+.judge-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.judge-tile span {
+  color: var(--group);
+  font-size: 30px;
+}
+.judge-tile span b {
+  margin-left: auto;
+}
+.judge-tile i {
+  width: 30px;
+  height: 30px;
+  border: 3px solid currentColor;
+}
+.judge-tile:disabled i {
+  display: none;
+}
+.judge-tile[aria-pressed='true'] i {
+  background: var(--lime);
+  border: none;
+  clip-path: polygon(0 40%, 16% 26%, 39% 51%, 84% 3%, 100% 20%, 39% 90%);
+}
+.judge-bar {
+  width: 100%;
+  margin-top: 12px;
+}
+.judge-bar span {
+  margin-right: auto;
+}
+.judge-bar button:disabled {
+  opacity: 0.4;
+}
+.post-grid[data-rows='1']:has(.judge-tile) {
+  flex: none;
+  height: 370px;
+  margin-block: 36px;
+  --text-size: 55px;
+}
+.judge-tile p {
+  text-align: center;
+}
+.post-grid[data-rows='1'] .judge-tile p {
+  padding-bottom: 36px;
+}

@@ -84,7 +84,7 @@ export function screen(root, data, game, body) {
   if (root.firstElementChild?.dataset.post !== next) root.scrollTop = 0
   root.innerHTML = `<div class="post-phone" data-post="${next}">
     <div class="post-time">${stamp(game)} ${number(data.round)} / ${number(data.rounds)}
-      <b>${clock(data.until)}s</b></div>
+      ${data.until === null ? '' : `<b>${clock(data.until)}s</b>`}</div>
     ${data.spectator ? '<h2>Look at the TV</h2>' : body}
   </div>`
 }

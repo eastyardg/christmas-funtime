@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { create as raid } from './games/raid.js'
 import { create as quiz } from './games/quiz.js'
 import { create as cards } from './games/cards.js'
@@ -26,6 +26,16 @@ const colors = [
 ]
 const avatars = ['santa', 'elf', 'deer']
 
+// Drawing without replacement keeps all pairs equally likely. Shuffle the
+// four picks separately so neither group gets a preferred starting position.
+function drawGames(random) {
+  const take = (pool) => pool.splice(random(pool.length), 1)[0]
+  const originals = [...party]
+  const sports = [...winter]
+  const picks = [take(originals), take(originals), take(sports), take(sports)]
+  return [take(picks), take(picks), take(picks), picks[0]]
+}
+
 export class Room {
   players = []
   sessions = new Map()
@@ -36,7 +46,11 @@ export class Room {
   lastMove = new Map()
   ready = new Set()
   points = {}
-  order = party
+  order = []
+
+  constructor(random = randomInt) {
+    this.randomInt = random
+  }
 
   join(raw, token) {
     const existing = this.sessions.get(token)
@@ -88,27 +102,27 @@ export class Room {
   }
 
   host(action, now, id) {
-    const canStartCup = this.phase === 'lobby' ||
-      (this.phase === 'results' && ['cards','chorus'].includes(this.game))
-    if (canStartCup && (action === 'winter' || winter.includes(action)) && this.players.some(p=>p.online)) {
-      this.order = action === 'winter' ? winter : [action]
-      this.game = this.order[0]
-      this.change('brief')
-    } else if (action === 'remove' && this.phase === 'lobby') {
+    if (action === 'remove' && this.phase === 'lobby') {
       this.remove(this.players.find((p) => p.id === id))
     } else if (action === 'reset' && this.phase !== 'lobby') {
       this.change('lobby')
-      this.order = party
+      this.order = []
       this.game = this.engine = null
       this.points = {}
       for (const p of this.players) {
         if (!p.online) this.remove(p)
         else p.score = 0
       }
-    } else if (this.phase === 'results' && action === 'finish' && this.game === 'cards') {
-      this.change('final')
     } else if (action === 'next') {
-      if (this.phase === 'playing') {
+      if (this.phase === 'lobby') {
+        if (!this.players.some((p) => p.online)) return
+        this.order = drawGames(this.randomInt)
+        this.until = now + 7000
+        this.change('draw')
+      } else if (this.phase === 'draw') {
+        this.game = this.order[0]
+        this.change('brief')
+      } else if (this.phase === 'playing') {
         this.engine.advance(now)
         this.settle()
       } else if (this.phase === 'brief') {
@@ -117,7 +131,7 @@ export class Room {
         this.until = now + 3000
       } else if (this.phase === 'results' && this.game === this.order.at(-1)) {
         this.change('final')
-      } else if ((this.phase === 'lobby' || this.phase === 'results') && this.players.some((p) => p.online)) {
+      } else if (this.phase === 'results' && this.players.some((p) => p.online)) {
         this.game = this.order[this.order.indexOf(this.game) + 1]
         this.change('brief')
       }
@@ -129,7 +143,11 @@ export class Room {
     if (this.phase === 'results' && msg.action === 'ready') this.ready.add(p.id)
     if (!this.engine || !this.participants.includes(p)) return
     // A buffered tap from an earlier prompt cannot post to a new one.
-    if ((msg.type === 'act' || winter.includes(this.game)) && msg.until !== undefined && msg.until !== this.engine.view(p.id, now).until)
+    if (
+      (msg.type === 'act' || winter.includes(this.game)) &&
+      msg.until !== undefined &&
+      msg.until !== this.engine.view(p.id, now).until
+    )
       return
     if (msg.type === 'move') {
       if (!Number.isFinite(msg.x) || !Number.isFinite(msg.y)) return
@@ -147,6 +165,7 @@ export class Room {
   }
 
   tick(now, dt) {
+    if (this.phase === 'draw' && now >= this.until) this.host('next', now)
     if (this.phase === 'countdown' && now >= this.until) {
       this.participants = this.players.filter((p) => p.online)
       if (!this.participants.length) return this.change('brief')
@@ -179,7 +198,7 @@ export class Room {
       me: p,
       ready: [...this.ready],
       points,
-      until: phase === 'countdown' ? this.until : undefined,
+      until: phase === 'countdown' || phase === 'draw' ? this.until : undefined,
       watching: !active,
       data: active ? this.engine?.view(p?.id || null, now) : undefined,
     }

@@ -12,7 +12,7 @@ const privateTest = winterTest || process.argv.includes('--tailscale')
 if (privateTest && (process.env.BIND || process.env.PUBLIC_URL || process.env.HOST_KEY)) {
   throw new Error('Unset BIND, PUBLIC_URL and HOST_KEY for local TV hosting over Tailscale.')
 }
-const room = new Room()
+export const room = new Room()
 const port = Number(process.env.PORT || (winterTest ? 2413 : 2412))
 const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1']
 const adapters = Object.entries(process.env.PUBLIC_URL ? {} : networkInterfaces()).flatMap(([name, addrs]) =>
@@ -147,7 +147,12 @@ wss.on('connection', (ws, req) => {
     }
     if (!ws.joined || m.round !== room.round) return
     if (ws.host && m.type === 'host') {
-      if (m.action === 'next' && room.engine && m.until !== room.engine.view(null, now).until) return
+      if (m.action === 'judge') return room.engine?.judge?.(m)
+      if (m.action === 'next' && room.engine) {
+        const current = room.engine.view(null, now)
+        if (m.until !== current.until) return
+        if (current.phase === 'judge' && (m.turn !== current.round || m.revision !== current.revision)) return
+      }
       const target = room.players.find((p) => p.id === m.id)
       room.host(m.action, now, m.id)
       if (target && !room.players.includes(target)) owners.get(target)?.close(4002)

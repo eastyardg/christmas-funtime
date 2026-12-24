@@ -1,13 +1,15 @@
 import { esc, portrait, actor, connect, clock, clocks, sync, stopStick } from './ui.js'
 import { frame, title, tree, chevrons } from './art.js'
 import { cue, unlock, toggle } from './sound.js'
+import { silenceJump } from './winter/jump-audio.js'
 import * as raid from './games/raid.js'
 import * as quiz from './games/quiz.js'
 import * as cards from './games/cards.js'
 import * as chorus from './games/chorus.js'
 
+import * as draw from './draw.js'
 import * as winter from './winter/index.js'
-const games = { raid, quiz, cards, chorus, scooter:winter, jump:winter, bob:winter }
+const games = { raid, quiz, cards, chorus, scooter: winter, jump: winter, bob: winter }
 const scenes = {
   ...winter.scenes,
   raid: [
@@ -34,8 +36,8 @@ const scenes = {
   chorus: [
     'Snow Chorus',
     'What will everyone else say? Type a short answer.',
-    'Five prompts. The biggest matching groups earn 100 points. Other matches earn 40.',
-    'If everyone agrees, add 50 each.',
+    'Five prompts. The host can group similar answers before scoring.',
+    'Largest groups +100 · Other matches +40 · Everyone agrees +150',
     'bauble',
   ],
 }
@@ -56,8 +58,11 @@ let socket,
   sentName
 const tokenKey = 'christmas.player'
 function transmit(m) {
-  if (socket?.readyState === WebSocket.OPEN)
-    socket.send(JSON.stringify({ ...m, round: state?.round, until: state?.data?.until }))
+  if (socket?.readyState !== WebSocket.OPEN) return
+  // A fast release may be sent before the gate deadline switches to the
+  // inrun deadline. Jump inputs have their own sequence and timestamp.
+  const until = state?.game === 'jump' && m.type === 'act' ? undefined : state?.data?.until
+  socket.send(JSON.stringify({ ...m, round: state?.round, until }))
 }
 connect(transmit)
 function network(text, canRetry = true) {
@@ -111,6 +116,7 @@ function open() {
   socket.onclose = (e) => {
     stopStick()
     winter.pause()
+    silenceJump()
     clearInterval(heartbeat)
     if (e.code === 4001) return network('Playing in another tab.')
     if (e.code === 4002) {
@@ -180,12 +186,12 @@ function lobby(s, changed) {
       )
       .join('') || '<div class="waiting"><i></i> Waiting for players</div>'
   $('.lobby footer').innerHTML = s.players.length
-    ? `<span>${count(s)} / 12 connected</span>` + (count(s) ? (s.order ? command('cup','WINTER CUP','outline') : '') + command('next', 'START GAME ' + chevrons) : '')
+    ? `<span>${count(s)} / 12 connected</span>` + (count(s) ? command('next', 'START GAME ' + chevrons) : '')
     : ''
 }
 function briefing(s) {
   const [name, goal, how, reward, img] = scenes[s.game]
-  return `<div class="brief"><aside>${(s.order || ['raid','quiz','cards','chorus'])
+  return `<div class="brief"><aside>${s.order
     .map(
       (g, i) => `<div class="${s.game === g ? 'current' : ''}"><small>0${i + 1}</small> ${nameOf(g)}</div>`,
     )
@@ -195,7 +201,6 @@ function briefing(s) {
     ${count(s) ? command('next', 'LET’S PLAY ' + chevrons) : 'Waiting for players'}</section></div>`
 }
 function scores(s) {
-  s.order ??= ['raid','quiz','cards','chorus']
   const final = s.phase === 'final',
     list = sorted(s)
   const podium = list.slice(0, 3)
@@ -216,14 +221,12 @@ function scores(s) {
     .join('')
   const next = final
     ? command('reset', 'PLAY AGAIN')
-    : s.game === 'cards'
-      ? command('next', 'BONUS · SNOW CHORUS') + command('finish', 'FINISH', 'outline')
-      : command(
-          'next',
-          s.game === s.order.at(-1)
-            ? 'WINNER CEREMONY'
-            : 'NEXT · ' + nameOf(s.order[s.order.indexOf(s.game) + 1]).toUpperCase(),
-        )
+    : command(
+        'next',
+        s.game === s.order.at(-1)
+          ? 'WINNER CEREMONY'
+          : 'NEXT · ' + nameOf(s.order[s.order.indexOf(s.game) + 1]).toUpperCase(),
+      )
   const confetti = Array.from(
     { length: 60 },
     (_, i) =>
@@ -233,7 +236,7 @@ function scores(s) {
     <div><small>${final ? 'CHRISTMAS FUNTIME' : nameOf(s.game).toUpperCase()}</small>
     <h1>${final ? (list[0].score === list[1]?.score ? 'Shared victory!' : 'Champion!') : 'Standings'}</h1>
     <div class="podium">${blocks}</div></div><div class="rank-list">${rows}</div>
-    <footer>${final ? '' : s.ready.length + ' / ' + count(s) + ' ready'}${next}${!final && ['cards','chorus'].includes(s.game) ? command('cup','WINTER CUP','outline') : ''}</footer></div>`
+    <footer>${final ? '' : s.ready.length + ' / ' + count(s) + ' ready'}${next}</footer></div>`
 }
 function display(s) {
   const changed = screenKey !== s.round
@@ -241,10 +244,17 @@ function display(s) {
   if (changed) {
     $('#world')?.broadcast?.dispose()
     if (s.game === 'bob') winter.loadBobsleigh()
+    if (s.game === 'jump') winter.loadJump()
     resize()
-    document.querySelector('.winter-menu')?.remove()
   }
   if (s.phase === 'lobby') return lobby(s, changed)
+  if (s.phase === 'draw') {
+    if (changed) {
+      stage.innerHTML = frame + '<div id="world"></div>'
+      draw.tv($('#world'), s, nameOf)
+    }
+    return
+  }
   if (s.phase === 'playing') {
     if (changed)
       stage.innerHTML =
@@ -253,6 +263,8 @@ function display(s) {
       ${command('next', s.game === 'raid' ? 'END FIGHT' : 'SKIP TIMER', 'skip')}</header>
       <div id="world"></div><div class="scoreline"></div>`
     const timer = $('.hud span')
+    timer.hidden = s.data.until == null
+    if (host) $('.hud .skip').hidden = s.data.phase === 'judge'
     if (timer.dataset.time !== String(s.data.until)) timer.dataset.time = s.data.until
     const strip = $('.scoreline')
     const scores = s.players.map((p) => {
@@ -271,7 +283,7 @@ function display(s) {
         )
         .join('')
     }
-    games[s.game].tv($('#world'), s)
+    games[s.game].tv($('#world'), s, host ? transmit : null)
     return
   }
   stage.innerHTML =
@@ -294,9 +306,10 @@ function mobile(s) {
       <span>${esc(p.name)}</span><small>Online</small></header><div id="device"></div>`
   }
   const root = $('#device')
-  if (games[s.game] === winter && !s.watching && ['brief','countdown','playing'].includes(s.phase))
-    return winter.phone(root,s,transmit)
+  if (games[s.game] === winter && !s.watching && ['brief', 'countdown', 'playing'].includes(s.phase))
+    return winter.phone(root, s, transmit)
   winter.stop()
+  if (s.phase === 'draw') return draw.phone(root, s, nameOf)
   if (s.phase === 'playing' && !s.watching) return games[s.game].phone(root, s)
   let body
   if (s.phase === 'lobby')
@@ -318,7 +331,6 @@ document.addEventListener('click', (e) => {
   const { kick, host: action } = b.dataset
   if (kick && confirm('Remove ' + kick + ' from this lobby?'))
     transmit({ type: 'host', action: 'remove', id: kick })
-  if(action==='cup')return winter.menu()
   if (action) {
     if (
       state.phase === 'playing' &&
@@ -330,9 +342,9 @@ document.addEventListener('click', (e) => {
   }
 })
 document.addEventListener('keydown', (e) => {
-  if (!host || !state || e.repeat || e.target.closest('button') || $('.winter-menu')) return
+  if (!host || !state || e.repeat || e.target.closest('button')) return
   unlock()
-  if (e.key === 'Enter' && ['lobby', 'brief', 'results'].includes(state.phase))
+  if (e.key === 'Enter' && ['lobby', 'draw', 'brief', 'results'].includes(state.phase))
     transmit({ type: 'host', action: 'next' })
   if (e.key === 'Escape' && state.phase !== 'lobby' && confirm('Reset scores and return to the lobby?'))
     transmit({ type: 'host', action: 'reset' })

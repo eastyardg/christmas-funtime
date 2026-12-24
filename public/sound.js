@@ -1,3 +1,5 @@
+import { jumpAudio, silenceJump } from './winter/jump-audio.js'
+
 // Short original arcade bell cues. Unlock only on a host gesture.
 let audio,
   previous,
@@ -26,11 +28,13 @@ function chime(notes, beat = 0.11) {
 export function toggle() {
   unlock()
   muted = !muted
+  if (muted) silenceJump()
   localStorage.muted = muted ? 'yes' : 'no'
   chime([76, 79])
   return muted
 }
 export function cue(s) {
+  jumpAudio(s, muted ? null : audio)
   const was = previous
   previous = s
   if (s.phase === 'lobby' && was?.phase === 'lobby' && s.players.length > was.players.length) chime([76, 84])

@@ -1,7 +1,8 @@
 import { draw as scooter, drawPhone } from './scooter.js'
-import { draw as jump } from './jump.js'
+import { jumpTV } from './jump.js'
+import { jumpController } from './jump/controller.js'
+export { loadJump } from './jump.js'
 import { draw as bob, drawOverlay } from './bob.js'
-import { sky, cabin, pine, lamp } from './art.js'
 import { instrumentView, sledDisplay } from './bob/display.js'
 import { runnerAudio } from './bob/audio.js'
 import { createTilt } from './tilt.js'
@@ -17,9 +18,9 @@ export const scenes = {
   ],
   jump: [
     'Ski Jumping',
-    'Tap JUMP in the green zone at the end of the ramp.',
-    'Tilt right to lean forward in flight. Match the green guide, then tap LAND just before you touch the snow.',
-    'Distance and style both earn points.',
+    'Hold to tuck. Release when the marker reaches green.',
+    'Tilt or drag up slightly to glide farther. Centre for landing.',
+    'Distance, takeoff, flight and landing earn points.',
     'star',
   ],
   bob: [
@@ -61,8 +62,9 @@ function broadcast(root, s) {
   return true
 }
 
-const renderers = { scooter, jump, bob }
+const renderers = { scooter, bob }
 export function tv(root, s) {
+  if (s.game === 'jump') return jumpTV(root, s)
   if (!root.canvas) {
     const c = (root.canvas = document.createElement('canvas'))
     c.width = 880
@@ -81,29 +83,7 @@ export function tv(root, s) {
   ctx.restore()
 }
 
-export function menu() {
-  const dialog = document.createElement('dialog')
-  dialog.className = 'winter-menu'
-  dialog.innerHTML = `<canvas width="720" height="160"></canvas>
-    <h2>Winter Cup</h2><button class="action" data-host="winter">RACE ALL THREE</button>
-    <div>${Object.entries(scenes)
-      .map(([key, [name]]) => `<button data-host="${key}">${name}</button>`)
-      .join('')}</div>
-    <button class="winter-back">Back</button>`
-  document.body.append(dialog)
-  const c = dialog.querySelector('canvas').getContext('2d')
-  sky(c, 720, 135)
-  c.fillStyle = '#badff7'
-  c.fillRect(0, 132, 720, 28)
-  for (let i = 0; i < 40; i++) pine(c, i * 19, 138, 20 + ((i * 43) % 35))
-  cabin(c, 366, 147, 108)
-  for (const x of [25, 75, 165, 575, 660, 708]) pine(c, x, 162, 52 + (x % 64))
-  for (const x of [244, 472]) lamp(c, x, 151, 64)
-  dialog.onclose = () => dialog.remove()
-  dialog.querySelector('.winter-back').onclick = () => dialog.close()
-  dialog.showModal()
-}
-
+let jumper
 let state,
   transmit,
   interval,
@@ -158,6 +138,7 @@ function release() {
   gauge()
 }
 export function pause() {
+  jumper?.pause()
   release()
   lean = 0
   steer()
@@ -180,6 +161,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause()
 })
 export function stop() {
+  jumper?.dispose()
+  jumper = null
   if (!ui) return
   pause()
   clearInterval(interval)
@@ -339,6 +322,12 @@ function previewRace() {
   ride.preview()
 }
 export function phone(root, s, post) {
+  if (s.game === 'jump') {
+    if (ui) stop()
+    jumper ??= jumpController(post)
+    return jumper.update(root, s)
+  }
+  if (jumper) stop()
   if (s.game === 'bob') loadBobsleigh()
   if (s.game === 'scooter' && !pending3D)
     pending3D = import('./chase.js')

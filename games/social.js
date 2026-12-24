@@ -19,17 +19,20 @@ export function match(players, now, { rounds, prompts, begin }) {
   const game = {
     result: null,
     tick(time) {
-      if (game.result) return
+      if (game.result || turn.until === null) return
       const active = online()
       if (time >= turn.until || (active.length && turn.complete(active))) {
         game.advance(time)
       }
     },
     input(id, msg, time) {
-      if (game.result || time >= turn.until || turn.phase === 'reveal') return
+      if (game.result || turn.until === null || time >= turn.until || turn.phase === 'reveal') return
       if (msg.type !== 'act' || msg.action !== turn.phase || typeof msg.value !== 'string') return
       if (!players.some((p) => p.id === id && p.online)) return
       turn.submit(id, msg.value)
+    },
+    judge(msg) {
+      if (!game.result && turn.phase === 'judge' && msg.turn === index + 1) turn.judge(msg)
     },
     advance(time) {
       if (game.result) return
